@@ -319,6 +319,7 @@ def fetch_property_emails(
     max_emails: Optional[int] = None,
     seen: Optional[SeenProperties] = None,
     verbose: bool = False,
+    progress: bool = False,
 ) -> list[str]:
     """Fetch property URLs from Gmail alerts.
 
@@ -328,6 +329,7 @@ def fetch_property_emails(
         max_emails: Maximum number of emails to process (optional, processes all if None)
         seen: SeenProperties handler to skip duplicates (optional)
         verbose: Print debug output during processing
+        progress: Print progress status line (less verbose than verbose)
 
     Returns:
         List of resolved property URLs (new properties not in seen list)
@@ -397,10 +399,15 @@ def fetch_property_emails(
 
             # Fetch messages
             messages = client.fetch(message_ids, ["ENVELOPE", "BODY[]"])
+            total_messages = len(messages)
 
-            for msg_id, data in messages.items():
+            for idx, (msg_id, data) in enumerate(messages.items(), 1):
                 envelope = data[b"ENVELOPE"]
                 raw_email = data[b"BODY[]"]
+
+                # Progress status line
+                if progress and not verbose:
+                    print(f"\r        Processing email {idx}/{total_messages}...", end="", flush=True)
 
                 # Check sender if filter configured
                 if senders:
@@ -449,7 +456,9 @@ def fetch_property_emails(
                     all_property_urls.append(link)
 
                 # Then resolve likely property tracking links
-                for link in property_links:
+                for link_idx, link in enumerate(property_links, 1):
+                    if progress and not verbose:
+                        print(f"\r        Processing email {idx}/{total_messages}, resolving URL {link_idx}/{len(property_links)}...", end="", flush=True)
                     resolved = resolve_tracking_url(link)
                     if resolved:
                         all_property_urls.append(resolved)
@@ -460,6 +469,9 @@ def fetch_property_emails(
 
     if verbose:
         print(f"[debug] Total URLs before dedup: {len(all_property_urls)}")
+
+    if progress and not verbose:
+        print(f"\r        Processed {emails_processed} emails, found {len(all_property_urls)} URLs" + " " * 20)
 
     # Deduplicate by property ID
     unique_urls: dict[str, str] = {}

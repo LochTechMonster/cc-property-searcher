@@ -111,13 +111,14 @@ client.logout()
 print()
 
 print('  [5/6] Extracting property URLs...')
+print('        (Fetching emails, parsing HTML, resolving tracking URLs)')
 start = time.time()
 # Now use the full function which will re-connect but we know it works
 from scripts.email_reader import fetch_property_emails
 verbose = ${VERBOSE:-False}
 try:
-    urls = fetch_property_emails(config=config, days=$DAYS, seen=seen, verbose=verbose)
-    print(f'        ✓ Extracted {len(urls)} URLs ({time.time()-start:.1f}s)')
+    urls = fetch_property_emails(config=config, days=$DAYS, seen=seen, verbose=verbose, progress=True)
+    print(f'        ✓ Done ({time.time()-start:.1f}s)')
 except Exception as e:
     print(f'        ✗ Error: {e}')
     sys.exit(1)
