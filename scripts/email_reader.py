@@ -1,0 +1,353 @@
+"""Email reader for property alerts from Gmail.
+
+Connects to Gmail via IMAP, extracts tracking URLs from property alert emails,
+and resolves them to actual property listing URLs.
+"""
+
+import argparse
+import re
+import sys
+from datetime import datetime, timedelta, timezone
+from email import policy
+from email.parser import BytesParser
+from typing import Optional
+from urllib.parse import urlparse
+
+import requests
+from bs4 import BeautifulSoup
+from imapclient import IMAPClient
+
+from .config import Config
+from .seen import SeenProperties
+
+
+# User agent for resolving redirect URLs
+USER_AGENT = (
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+    "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+)
+
+# Tracking URL patterns to look for
+TRACKING_PATTERNS = [
+    r"ablink\.campaign\.realestate\.com\.au",
+    r"[a-z]+\.domain\.com\.au/uni/ss",
+    r"click\..*\.realestate\.com\.au",
+    r"email\..*\.domain\.com\.au",
+]
+
+# Final property URL patterns (what tracking URLs resolve to)
+PROPERTY_URL_PATTERNS = [
+    r"realestate\.com\.au/property-",
+    r"domain\.com\.au/[^/]+-\d{9,}",
+]
+
+
+def is_tracking_url(url: str) -> bool:
+    """Check if URL is a tracking/redirect URL.
+
+    Args:
+        url: URL to check
+
+    Returns:
+        True if URL matches tracking patterns
+    """
+    for pattern in TRACKING_PATTERNS:
+        if re.search(pattern, url, re.IGNORECASE):
+            return True
+    return False
+
+
+def is_property_url(url: str) -> bool:
+    """Check if URL is a direct property listing URL.
+
+    Args:
+        url: URL to check
+
+    Returns:
+        True if URL matches property listing patterns
+    """
+    for pattern in PROPERTY_URL_PATTERNS:
+        if re.search(pattern, url, re.IGNORECASE):
+            return True
+    return False
+
+
+def extract_property_id_from_url(url: str) -> Optional[str]:
+    """Extract property ID from a property URL.
+
+    Args:
+        url: Property URL
+
+    Returns:
+        Property ID string or None
+    """
+    # Realestate format: ends with -NNNNNNNNNN
+    match = re.search(r"-(\d{9,})(?:\?|$|#)", url)
+    if match:
+        return match.group(1)
+
+    # Domain format: ends with -NNNNNNNNNN
+    match = re.search(r"-(\d{9,})(?:\?|$|#)", url)
+    if match:
+        return match.group(1)
+
+    return None
+
+
+def resolve_tracking_url(url: str, max_redirects: int = 10) -> Optional[str]:
+    """Follow redirects to resolve tracking URL to final property URL.
+
+    Args:
+        url: Tracking URL to resolve
+        max_redirects: Maximum number of redirects to follow
+
+    Returns:
+        Final property URL if resolved, None otherwise
+    """
+    current_url = url
+
+    for _ in range(max_redirects):
+        try:
+            response = requests.head(
+                current_url,
+                allow_redirects=False,
+                timeout=10,
+                headers={"User-Agent": USER_AGENT},
+            )
+
+            if response.status_code in (301, 302, 303, 307, 308):
+                location = response.headers.get("Location", "")
+                if not location:
+                    break
+
+                # Handle relative URLs
+                if location.startswith("/"):
+                    parsed = urlparse(current_url)
+                    location = f"{parsed.scheme}://{parsed.netloc}{location}"
+
+                current_url = location
+
+                # Check if we've reached a property URL
+                if is_property_url(current_url):
+                    return current_url
+            else:
+                # No more redirects
+                break
+
+        except requests.RequestException:
+            break
+
+    # Final check if current URL is a property URL
+    if is_property_url(current_url):
+        return current_url
+
+    return None
+
+
+def extract_links_from_html(html_content: str) -> list[str]:
+    """Extract all links from HTML email content.
+
+    Args:
+        html_content: HTML email body
+
+    Returns:
+        List of URLs found in the email
+    """
+    soup = BeautifulSoup(html_content, "lxml")
+    links = []
+
+    for a_tag in soup.find_all("a", href=True):
+        href = a_tag["href"]
+        if href and href.startswith("http"):
+            links.append(href)
+
+    return links
+
+
+def parse_email_body(raw_email: bytes) -> tuple[str, str]:
+    """Parse email and extract plain text and HTML bodies.
+
+    Args:
+        raw_email: Raw email bytes
+
+    Returns:
+        Tuple of (plain_text, html_content)
+    """
+    msg = BytesParser(policy=policy.default).parsebytes(raw_email)
+
+    plain_text = ""
+    html_content = ""
+
+    if msg.is_multipart():
+        for part in msg.walk():
+            content_type = part.get_content_type()
+            if content_type == "text/plain":
+                plain_text = part.get_content()
+            elif content_type == "text/html":
+                html_content = part.get_content()
+    else:
+        content_type = msg.get_content_type()
+        if content_type == "text/plain":
+            plain_text = msg.get_content()
+        elif content_type == "text/html":
+            html_content = msg.get_content()
+
+    return plain_text, html_content
+
+
+def fetch_property_emails(
+    config: Optional[Config] = None,
+    days: int = 7,
+    seen: Optional[SeenProperties] = None,
+) -> list[str]:
+    """Fetch property URLs from Gmail alerts.
+
+    Args:
+        config: Configuration object (optional, will load default)
+        days: Number of days to look back
+        seen: SeenProperties handler to skip duplicates (optional)
+
+    Returns:
+        List of resolved property URLs (new properties not in seen list)
+    """
+    if config is None:
+        config = Config()
+
+    gmail_config = config.gmail
+
+    if not gmail_config.get("enabled", True):
+        return []
+
+    email_address = gmail_config.get("email", "")
+    app_password = gmail_config.get("app_password", "")
+    imap_server = gmail_config.get("imap_server", "imap.gmail.com")
+    labels = gmail_config.get("labels", ["property-alerts"])
+    senders = gmail_config.get("senders", [])
+
+    if not email_address or not app_password:
+        raise ValueError("Gmail email and app_password must be configured")
+
+    # Calculate cutoff date
+    cutoff_date = datetime.now(timezone.utc) - timedelta(days=days)
+
+    # Connect to Gmail
+    with IMAPClient(imap_server, ssl=True) as client:
+        client.login(email_address, app_password)
+
+        all_property_urls: list[str] = []
+
+        # Search in each label
+        for label in labels:
+            try:
+                client.select_folder(label, readonly=True)
+            except Exception:
+                # Label might not exist
+                continue
+
+            # Build search criteria
+            search_criteria = ["SINCE", cutoff_date.strftime("%d-%b-%Y")]
+
+            # Search for messages
+            message_ids = client.search(search_criteria)
+
+            if not message_ids:
+                continue
+
+            # Fetch messages
+            messages = client.fetch(message_ids, ["ENVELOPE", "BODY[]"])
+
+            for msg_id, data in messages.items():
+                envelope = data[b"ENVELOPE"]
+                raw_email = data[b"BODY[]"]
+
+                # Check sender if filter configured
+                if senders:
+                    sender_addr = ""
+                    if envelope.from_:
+                        sender_obj = envelope.from_[0]
+                        sender_addr = f"{sender_obj.mailbox}@{sender_obj.host}"
+
+                    if not any(s.lower() in sender_addr.lower() for s in senders):
+                        continue
+
+                # Parse email body
+                _, html_content = parse_email_body(raw_email)
+
+                if not html_content:
+                    continue
+
+                # Extract links
+                links = extract_links_from_html(html_content)
+
+                # Find property URLs
+                for link in links:
+                    # Direct property URL
+                    if is_property_url(link):
+                        all_property_urls.append(link)
+                    # Tracking URL - resolve it
+                    elif is_tracking_url(link):
+                        resolved = resolve_tracking_url(link)
+                        if resolved:
+                            all_property_urls.append(resolved)
+
+    # Deduplicate by property ID
+    unique_urls: dict[str, str] = {}
+    for url in all_property_urls:
+        prop_id = extract_property_id_from_url(url)
+        if prop_id and prop_id not in unique_urls:
+            # Check if already seen
+            if seen is None or not seen.is_seen(prop_id):
+                unique_urls[prop_id] = url
+
+    return list(unique_urls.values())
+
+
+def main():
+    """CLI entry point for email reader."""
+    parser = argparse.ArgumentParser(
+        description="Fetch property URLs from Gmail alerts"
+    )
+    parser.add_argument(
+        "--days",
+        "-d",
+        type=int,
+        default=7,
+        help="Number of days to look back (default: 7)",
+    )
+    parser.add_argument(
+        "--config",
+        "-c",
+        default="preferences.md",
+        help="Path to config file (default: preferences.md)",
+    )
+    parser.add_argument(
+        "--skip-seen",
+        action="store_true",
+        help="Skip properties already in seen.json",
+    )
+
+    args = parser.parse_args()
+
+    try:
+        config = Config(args.config)
+        seen = SeenProperties() if args.skip_seen else None
+
+        print(f"Fetching property emails from last {args.days} days...")
+        urls = fetch_property_emails(config=config, days=args.days, seen=seen)
+
+        if urls:
+            print(f"\nFound {len(urls)} property URLs:")
+            for i, url in enumerate(urls, 1):
+                prop_id = extract_property_id_from_url(url) or "unknown"
+                source = "domain" if "domain.com.au" in url else "realestate"
+                print(f"  {i}. [{source}] {prop_id}: {url}")
+        else:
+            print("\nNo new property URLs found.")
+
+    except Exception as e:
+        print(f"Error: {e}", file=sys.stderr)
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()
