@@ -54,35 +54,76 @@ import sys
 from datetime import datetime
 
 print('━' * 60)
-print('Phase 1: Connecting to Gmail')
+print('Phase 1: Fetching from Gmail')
 print('━' * 60)
 print()
 
 from scripts.config import Config
-from scripts.email_reader import fetch_property_emails
 from scripts.seen import SeenProperties
+from imapclient import IMAPClient
+from datetime import datetime, timedelta, timezone
+import time
 
 config = Config()
 seen = SeenProperties()
 
-print('  [1/3] Loading configuration...')
+print('  [1/6] Loading configuration...')
 gmail_config = config.gmail
 print(f'        Email: {gmail_config.get(\"email\", \"not configured\")}')
 print(f'        Labels: {gmail_config.get(\"labels\", [])}')
 print()
 
-print('  [2/3] Connecting to IMAP server...')
-verbose = ${VERBOSE:-False}
+print('  [2/6] Connecting to IMAP...', end=' ', flush=True)
+start = time.time()
+try:
+    client = IMAPClient(gmail_config.get('imap_server', 'imap.gmail.com'), ssl=True)
+    print(f'done ({time.time()-start:.1f}s)')
+except Exception as e:
+    print(f'FAILED')
+    print(f'        Error: {e}')
+    sys.exit(1)
 
+print('  [3/6] Logging in...', end=' ', flush=True)
+start = time.time()
+try:
+    client.login(gmail_config['email'], gmail_config['app_password'])
+    print(f'done ({time.time()-start:.1f}s)')
+except Exception as e:
+    print(f'FAILED')
+    print(f'        Error: {e}')
+    sys.exit(1)
+
+print('  [4/6] Searching emails...', end=' ', flush=True)
+start = time.time()
+cutoff = datetime.now(timezone.utc) - timedelta(days=$DAYS)
+all_message_ids = []
+labels = gmail_config.get('labels', ['INBOX'])
+for label in labels:
+    try:
+        client.select_folder(label, readonly=True)
+        msg_ids = client.search(['SINCE', cutoff.strftime('%d-%b-%Y')])
+        all_message_ids.extend(msg_ids)
+    except Exception as e:
+        print(f'(label {label} failed: {e})')
+print(f'done ({time.time()-start:.1f}s) - {len(all_message_ids)} messages')
+
+client.logout()
+print()
+
+print('  [5/6] Extracting property URLs...')
+start = time.time()
+# Now use the full function which will re-connect but we know it works
+from scripts.email_reader import fetch_property_emails
+verbose = ${VERBOSE:-False}
 try:
     urls = fetch_property_emails(config=config, days=$DAYS, seen=seen, verbose=verbose)
-    print(f'        ✓ Connection successful')
-    print()
-    print('  [3/3] Extracting property URLs...')
-    print(f'        Found {len(urls)} total URLs')
+    print(f'        ✓ Extracted {len(urls)} URLs ({time.time()-start:.1f}s)')
 except Exception as e:
     print(f'        ✗ Error: {e}')
     sys.exit(1)
+
+print()
+print('  [6/6] Categorizing URLs...')
 
 # Separate by source
 domain_urls = [u for u in urls if 'domain.com.au' in u]
