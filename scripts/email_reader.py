@@ -94,25 +94,49 @@ def extract_property_id_from_url(url: str) -> Optional[str]:
     return None
 
 
-def resolve_tracking_url(url: str, max_redirects: int = 10) -> Optional[str]:
+# URL resolution cache to avoid resolving the same tracking URL multiple times
+_url_cache: dict[str, Optional[str]] = {}
+
+# Shared session for connection pooling
+_session: Optional[requests.Session] = None
+
+
+def _get_session() -> requests.Session:
+    """Get or create a shared requests session for connection pooling."""
+    global _session
+    if _session is None:
+        _session = requests.Session()
+        _session.headers.update({"User-Agent": USER_AGENT})
+    return _session
+
+
+def resolve_tracking_url(
+    url: str, max_redirects: int = 10, use_cache: bool = True
+) -> Optional[str]:
     """Follow redirects to resolve tracking URL to final property URL.
 
     Args:
         url: Tracking URL to resolve
         max_redirects: Maximum number of redirects to follow
+        use_cache: Whether to use URL resolution cache
 
     Returns:
         Final property URL if resolved, None otherwise
     """
+    # Check cache first
+    if use_cache and url in _url_cache:
+        return _url_cache[url]
+
+    session = _get_session()
     current_url = url
+    result: Optional[str] = None
 
     for _ in range(max_redirects):
         try:
-            response = requests.head(
+            response = session.head(
                 current_url,
                 allow_redirects=False,
-                timeout=10,
-                headers={"User-Agent": USER_AGENT},
+                timeout=5,  # Reduced from 10s - most resolve quickly
             )
 
             if response.status_code in (301, 302, 303, 307, 308):
@@ -133,13 +157,15 @@ def resolve_tracking_url(url: str, max_redirects: int = 10) -> Optional[str]:
                     if "$original_url" in params:
                         original = unquote(params["$original_url"][0])
                         if is_property_url(original):
-                            return original
+                            result = original
+                            break
 
                 current_url = location
 
                 # Check if we've reached a property URL
                 if is_property_url(current_url):
-                    return current_url
+                    result = current_url
+                    break
             else:
                 # No more redirects
                 break
@@ -148,10 +174,14 @@ def resolve_tracking_url(url: str, max_redirects: int = 10) -> Optional[str]:
             break
 
     # Final check if current URL is a property URL
-    if is_property_url(current_url):
-        return current_url
+    if result is None and is_property_url(current_url):
+        result = current_url
 
-    return None
+    # Cache the result (including None for failed resolutions)
+    if use_cache:
+        _url_cache[url] = result
+
+    return result
 
 
 def extract_links_from_html(html_content: str) -> list[str]:
