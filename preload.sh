@@ -29,14 +29,21 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-source .venv/bin/activate
+# Use Python from venv directly (more portable than source activate)
+PYTHON=".venv/bin/python"
+
+if [ ! -f "$PYTHON" ]; then
+    echo "Error: Python not found at $PYTHON"
+    echo "Run: python -m venv .venv && .venv/bin/pip install -r requirements.txt"
+    exit 1
+fi
 
 echo "=== Property Preloader ==="
 echo "Looking back $DAYS days..."
 echo ""
 
 # Run the domain pipeline and save realestate URLs
-python -c "
+$PYTHON -c "
 import json
 from scripts.pipeline import run_domain_pipeline
 from scripts.config import Config
@@ -62,7 +69,7 @@ else:
 
 echo ""
 echo "=== Properties Ready for Analysis ==="
-python -c "
+$PYTHON -c "
 from scripts.output import list_unanalyzed
 
 paths = list_unanalyzed()
