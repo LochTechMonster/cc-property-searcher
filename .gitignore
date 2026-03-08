@@ -47,3 +47,4 @@ specs/
 # Secrets (if not using preferences.md)
 .env
 *.pem
+.playwright-mcp/
