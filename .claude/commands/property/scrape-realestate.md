@@ -38,94 +38,182 @@ Parse the accessibility snapshot to extract:
 | **Parking** | `listitem` with "X car spaces" |
 | **Type** | After bedroom/bathroom list (e.g., "Apartment") |
 | **Description** | Large `paragraph` in description section |
+| **Features** | In "Property features" section |
 | **Agent** | `link` elements with agent names |
 | **Agency** | `link` to agency profile |
-| **Inspections** | Section with "inspections" heading |
+| **Inspections** | Section with "inspections" heading - extract dates/times |
 | **Property ID** | In URL or "Property ID:" text |
 
-### Step 3: Extract Image URLs
+### Step 3: Expand Features (if collapsed)
 
-Use JavaScript evaluation to get image URLs:
+If there's a "Show X more" button in the Property features section, click it:
+
+```
+mcp__playwright__browser_click
+ref: <ref of Show more button>
+element: Show more features button
+```
+
+Then take another snapshot to capture all features.
+
+### Step 4: Extract Image URLs
+
+Use JavaScript evaluation to get filtered property images:
 
 ```
 mcp__playwright__browser_evaluate
 function: () => {
   const images = [];
+  const seenHashes = new Set();
+
   document.querySelectorAll('img').forEach(img => {
     const src = img.src || img.getAttribute('data-src');
-    if (src && src.includes('reastatic.net')) {
-      let highRes = src.replace(/\/\d+x\d+\//, '/800x600/');
-      if (!images.includes(highRes)) images.push(highRes);
+    if (!src) return;
+
+    // Skip non-reastatic images
+    if (!src.includes('reastatic.net')) return;
+
+    // Skip SVGs, agent photos, and logos
+    if (src.includes('.svg')) return;
+    if (src.includes('-crop,gravity')) return;
+    if (src.includes('/logo.')) return;
+
+    // Check alt text for exclusions
+    const imgAlt = (img.alt || '').toLowerCase();
+    if (imgAlt.includes('agency') || imgAlt.includes('agent') ||
+        imgAlt.includes('sponsor') || imgAlt.includes('logo')) return;
+
+    // Dedupe by hash
+    const hashMatch = src.match(/\/([a-f0-9]{64})\//);
+    if (hashMatch) {
+      if (seenHashes.has(hashMatch[1])) return;
+      seenHashes.add(hashMatch[1]);
+    }
+
+    // Get high-res version
+    let highRes = src.replace(/\/\d+x\d+(-[^\/]+)?\//, '/800x600/');
+
+    // Only include property photos (image.jpg) and floorplans
+    if (highRes.includes('/image.jpg') || highRes.includes('/floorplan')) {
+      images.push(highRes);
     }
   });
+
   return images;
 }
 ```
 
-### Step 4: Close Browser
+### Step 5: Close Browser
 
 ```
 mcp__playwright__browser_close
 ```
 
-### Step 5: Download Images with Python
+### Step 6: Create Output Directory
 
-Use the extracted URLs to download images:
-
-```python
-import requests
-for i, url in enumerate(image_urls):
-    resp = requests.get(url, headers={'User-Agent': '...'})
-    with open(f'output/{suburb}/{id}/images/image_{i}.jpg', 'wb') as f:
-        f.write(resp.content)
+```bash
+mkdir -p output/<Suburb>/<property-id>/images
 ```
 
-### Step 6: Save Metadata
+### Step 7: Download Images with Python
 
-Create `output/<suburb>/<property-id>/metadata.json` with:
+```python
+.venv/bin/python3 << 'EOF'
+import requests
+import os
+
+image_urls = [
+    # paste extracted URLs here
+]
+
+output_dir = "output/<Suburb>/<property-id>/images"
+headers = {'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36'}
+
+for i, url in enumerate(image_urls):
+    try:
+        resp = requests.get(url, headers=headers, timeout=10)
+        if resp.status_code == 200:
+            with open(f'{output_dir}/image_{i}.jpg', 'wb') as f:
+                f.write(resp.content)
+            print(f"Downloaded: image_{i}.jpg ({len(resp.content)} bytes)")
+    except Exception as e:
+        print(f"Error: {e}")
+EOF
+```
+
+### Step 8: Save Metadata
+
+Write `output/<Suburb>/<property-id>/metadata.json`:
 
 ```json
 {
   "id": "150522792",
   "source": "realestate",
-  "url": "https://www.realestate.com.au/...",
-  "address": { "full": "...", "suburb": "...", ... },
-  "price": { "display": "Contact Agent", ... },
-  "attributes": { "bedrooms": 2, "bathrooms": 2, ... },
-  "features": [...],
+  "url": "https://www.realestate.com.au/property-...",
+  "fetch_date": "2026-03-08T...",
+  "address": {
+    "full": "34/330 King Street, Mascot, NSW 2020",
+    "street": "34/330 King Street",
+    "suburb": "Mascot",
+    "postcode": "2020",
+    "state": "NSW"
+  },
+  "price": {
+    "display": "Contact Agent",
+    "min": null,
+    "max": null
+  },
+  "attributes": {
+    "bedrooms": 2,
+    "bathrooms": 2,
+    "parking": 2,
+    "property_type": "Apartment",
+    "internal_area_sqm": null,
+    "strata_quarterly": null
+  },
+  "features": ["air conditioning", "balcony", ...],
   "description": "...",
-  "agent": { "name": "...", "agency": "..." },
+  "agent": {
+    "name": "Agent Name",
+    "agency": "Agency Name",
+    "phone": null
+  },
   "images": ["images/image_0.jpg", ...],
   "inspections": [],
-  "analysis": { "score": null }
+  "analysis": {
+    "score": null,
+    "analyzed_date": null
+  }
 }
 ```
 
-### Step 7: Confirm Success
+### Step 9: Report Results
 
 Report to user:
-- Property ID and address
-- Key details (beds, baths, price)
+- Property address and basic details (beds, baths, price)
 - Number of images downloaded
-- Path where saved
+- Output path where data was saved
+- Suggest next step: `/property:analyze output/<Suburb>/<property-id>`
 
 ## Example
 
-User: `/property:scrape-realestate https://www.realestate.com.au/property-apartment-nsw-mascot-150522792`
+```
+/property:scrape-realestate https://www.realestate.com.au/property-apartment-nsw-mascot-150071168
+```
 
 Result:
 ```
-Scraped: 34/330 King Street, Mascot NSW 2020
-- 2 bed, 2 bath, 2 car
-- Price: Contact Agent
-- Agent: Fanfan (Ruby) Sui @ Successful Property Group
-- Images: 1 downloaded
-Saved to: output/Mascot/150522792/
+Scraped: 106/669 Gardeners Road, Mascot NSW 2020
+- 3 bed, 2 bath, 2 car
+- Price: $1,100,000
+- Agent: Justin Ruan @ JR Landing Green Square
+- Images: 7 downloaded
+Saved to: output/Mascot/150071168/
 ```
 
 ## Notes
 
-- This command is specifically for realestate.com.au (uses Playwright MCP to bypass Kasada)
-- For domain.com.au, use `/property:scrape` which works with regular HTTP requests
-- The Playwright MCP runs a real browser, so it's slower but reliable
+- Uses Playwright MCP which runs a real browser to bypass Kasada bot protection
+- Slower than domain.com.au scraper but reliable for realestate.com.au
 - Image URLs are extracted from HTML and downloaded via Python for better quality
+- The image filtering excludes agent photos, logos, and related property images
