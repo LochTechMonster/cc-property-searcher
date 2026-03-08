@@ -50,6 +50,21 @@ claude
 | `/property:run-domain` | Domain.com.au only (Python scraping + Claude analysis) | Fast |
 | `/property:run-hybrid` | Both sites (Python + Playwright for realestate.com.au) | Medium |
 | `/property:run-pipeline` | Full orchestrated workflow with detailed progress | Slower |
+| `/property:analyze-preloaded` | Analyze pre-scraped properties (use after `./preload.sh`) | Fastest |
+
+### Preload Workflow (Recommended)
+
+For maximum efficiency, run Python scraping yourself, then have Claude analyze:
+
+```bash
+# Step 1: Run in terminal
+./preload.sh --days 7
+
+# Step 2: Run in Claude Code
+/property:analyze-preloaded
+```
+
+This separates the fast Python operations from Claude's vision analysis, saving time and API costs.
 
 ### Individual Commands
 
