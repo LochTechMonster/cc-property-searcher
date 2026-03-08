@@ -1,7 +1,6 @@
 ---
 name: property
 description: Main property analysis workflow - fetch emails, scrape listings, analyze with Claude vision
-user-invocable: true
 ---
 
 # Property Analysis Workflow
@@ -10,12 +9,13 @@ This skill helps you analyze property listings from email alerts using Claude's 
 
 ## Available Commands
 
-- `/fetch-emails` - Fetch property URLs from Gmail alerts
-- `/scrape-property <url>` - Scrape a specific property listing
-- `/analyze-property <path>` - **Claude-driven analysis** with image review
-- `/run-pipeline` - Run the full pipeline (fetch → scrape → analyze)
-- `/list-properties` - List all saved properties with scores
-- `/shortlist` - **Get recommendations** - review all properties and suggest top picks
+- `/property:fetch-emails` - Fetch property URLs from Gmail alerts
+- `/property:scrape <url>` - Scrape a specific property listing
+- `/property:analyze <path>` - Claude-driven analysis with image review
+- `/property:run-pipeline` - Run the full pipeline (fetch → scrape → analyze)
+- `/property:list` - List all saved properties with scores
+- `/property:report <id>` - Get a property's analysis report
+- `/property:shortlist` - Get recommendations - review all and suggest top picks
 
 ## Analysis Approach
 
@@ -32,22 +32,24 @@ This catches things algorithms miss:
 - Building looks dated despite "modern" in description
 - Wide-angle lens making rooms look bigger than reality
 
-## Quick Commands
+## Quick Start
 
 **Scrape and analyze a new property:**
 ```
-/scrape-property https://www.domain.com.au/...
-```
-Then:
-```
-/analyze-property output/<suburb>/<id>
+/property:scrape https://www.domain.com.au/...
+/property:analyze output/<suburb>/<id>
 ```
 
 **Review existing properties:**
 ```
-/list-properties
+/property:list
+/property:report <id>
 ```
-Then ask me to analyze any specific one.
+
+**Get recommendations:**
+```
+/property:shortlist
+```
 
 ## Output Structure
 
@@ -55,14 +57,3 @@ Properties are saved to `output/<suburb>/<property-id>/` with:
 - `metadata.json` - Scraped property data
 - `report.md` - Claude's detailed analysis
 - `images/` - Downloaded images for visual review
-
-## What I Can Do
-
-1. **Fetch new properties** - Get latest listings from Gmail
-2. **Scrape a URL** - Download property data and images
-3. **Analyze with vision** - Read images, score against preferences
-4. **Generate shortlist** - Review all properties, rank them, suggest top picks
-5. **Compare properties** - Help you decide between options
-6. **Answer specific questions** - "Does it have a dishwasher?", "How big is the balcony?"
-
-What would you like to do?

@@ -1,7 +1,6 @@
 ---
 name: fetch-emails
-description: Fetch property URLs from Gmail alerts
-user-invocable: true
+description: Documentation for the email fetching script
 ---
 
 # Fetch Property Emails

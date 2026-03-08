@@ -1,7 +1,6 @@
 ---
 name: analyze-property
-description: Analyze a scraped property with Claude-driven scoring based on images and preferences
-user-invocable: true
+description: Documentation for property analysis workflow
 ---
 
 # Analyze Property

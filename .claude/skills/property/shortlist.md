@@ -1,7 +1,6 @@
 ---
 name: shortlist
-description: Review all analyzed properties and provide a shortlist with recommendations
-user-invocable: true
+description: Documentation for shortlist generation workflow
 ---
 
 # Property Shortlist

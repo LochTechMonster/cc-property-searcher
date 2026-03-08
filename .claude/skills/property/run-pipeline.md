@@ -1,7 +1,6 @@
 ---
 name: run-pipeline
-description: Run the full property analysis pipeline
-user-invocable: true
+description: Documentation for the full pipeline script
 ---
 
 # Run Pipeline

@@ -1,7 +1,6 @@
 ---
 name: list-properties
-description: List all saved properties with scores
-user-invocable: true
+description: Documentation for the property listing script
 ---
 
 # List Properties

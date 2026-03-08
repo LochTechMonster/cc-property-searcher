@@ -1,7 +1,6 @@
 ---
 name: scrape-property
-description: Scrape a property listing page and download images
-user-invocable: true
+description: Documentation for the property scraper script
 ---
 
 # Scrape Property
