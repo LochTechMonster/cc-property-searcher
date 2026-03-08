@@ -43,6 +43,15 @@ class Agent:
 
 
 @dataclass
+class Inspection:
+    """Scheduled inspection time."""
+    date: str  # ISO date string
+    start_time: Optional[str] = None  # e.g., "10:00"
+    end_time: Optional[str] = None  # e.g., "10:30"
+    display: Optional[str] = None  # Original display text
+
+
+@dataclass
 class Analysis:
     """Analysis results for a property."""
     score: Optional[int] = None
@@ -66,6 +75,7 @@ class Property:
     description: str = ""
     agent: Agent = field(default_factory=Agent)
     images: list[str] = field(default_factory=list)
+    inspections: list["Inspection"] = field(default_factory=list)
     analysis: Analysis = field(default_factory=Analysis)
 
     def to_dict(self) -> dict:
@@ -103,6 +113,15 @@ class Property:
                 "phone": self.agent.phone,
             },
             "images": self.images,
+            "inspections": [
+                {
+                    "date": insp.date,
+                    "start_time": insp.start_time,
+                    "end_time": insp.end_time,
+                    "display": insp.display,
+                }
+                for insp in self.inspections
+            ],
             "analysis": {
                 "score": self.analysis.score,
                 "analyzed_date": self.analysis.analyzed_date,
@@ -151,6 +170,15 @@ class Property:
                 phone=agent_data.get("phone"),
             ),
             images=data.get("images", []),
+            inspections=[
+                Inspection(
+                    date=insp.get("date", ""),
+                    start_time=insp.get("start_time"),
+                    end_time=insp.get("end_time"),
+                    display=insp.get("display"),
+                )
+                for insp in data.get("inspections", [])
+            ],
             analysis=Analysis(
                 score=analysis_data.get("score"),
                 analyzed_date=analysis_data.get("analyzed_date"),

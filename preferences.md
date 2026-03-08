@@ -24,7 +24,6 @@ These are subjective guidelines - Claude will interpret them and adjust based on
 | **Large Internal Area** | Prefer > 90 sqm, but consider layout quality over raw numbers |
 | **Large Kitchen** | Open plan or spacious. Island bench is a plus |
 | **Balcony** | Outdoor space is valuable |
-| **Dishwasher** | If missing, check if space/plumbing exists to add one |
 
 ### Nice-to-Haves
 

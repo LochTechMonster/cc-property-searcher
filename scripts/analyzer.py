@@ -24,7 +24,6 @@ POSITIVE_FEATURES = {
     "butlers_pantry": ["butler", "pantry", "butlers pantry"],
     "large_kitchen": ["island", "open plan", "large kitchen", "spacious kitchen"],
     "air_conditioning": ["air conditioning", "ac", "air con", "split system", "ducted"],
-    "dishwasher": ["dishwasher"],
     "balcony": ["balcony", "terrace", "outdoor"],
     "north_aspect": ["north", "northern"],
     "parking": ["parking", "garage", "car space"],
@@ -35,7 +34,6 @@ POSITIVE_FEATURES = {
 
 NEGATIVE_FEATURES = {
     "no_air_conditioning": ["no air conditioning", "no ac"],
-    "no_dishwasher": ["no dishwasher"],
     "no_parking": ["no parking", "street parking only"],
     "ground_floor": ["ground floor"],  # Can be negative for privacy/noise
 }
@@ -68,7 +66,6 @@ def calculate_preference_score(prop: Property, preferences: dict) -> tuple[int, 
         "study": 5,
         "second_bathroom": 3,
         "air_conditioning": 8,
-        "dishwasher": 3,
         "balcony": 3,
     }
 

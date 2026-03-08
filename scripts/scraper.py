@@ -16,7 +16,7 @@ import requests
 from bs4 import BeautifulSoup
 
 from .config import Config
-from .models import Address, Agent, Attributes, Price, Property
+from .models import Address, Agent, Attributes, Inspection, Price, Property
 from .output import create_property_dir, save_images, save_metadata
 
 
@@ -278,6 +278,30 @@ def scrape_realestate(url: str, html: str) -> Property:
             if src and "property" in src.lower() and "http" in src:
                 prop.images.append(src)
 
+    # Extract description if not already set from JSON-LD
+    if not prop.description:
+        desc_elem = soup.select_one(
+            '[data-testid="listing-details__description"], '
+            '.property-description, '
+            '[class*="description"]'
+        )
+        if desc_elem:
+            prop.description = desc_elem.get_text(strip=True)
+
+    # Extract inspection times
+    inspection_elems = soup.select(
+        '[data-testid*="inspection"], '
+        '[class*="inspection"], '
+        '[class*="open-home"]'
+    )
+    for elem in inspection_elems:
+        text = elem.get_text(strip=True)
+        if text and len(text) > 5:  # Filter out empty/icon elements
+            prop.inspections.append(Inspection(
+                date="",  # Would need date parsing
+                display=text,
+            ))
+
     return prop
 
 
@@ -386,6 +410,39 @@ def scrape_domain(url: str, html: str) -> Property:
             if agent_names or agency:
                 prop.agent.name = agent_names.split(",")[0].strip() if agent_names else None
                 prop.agent.agency = agency
+
+    # Extract description from page (not in digitalData)
+    if not prop.description:
+        # Try common description selectors
+        desc_elem = soup.select_one(
+            '[data-testid="listing-details__description"], '
+            '.listing-details__description, '
+            '[class*="description"] p'
+        )
+        if desc_elem:
+            prop.description = desc_elem.get_text(strip=True)
+
+    # Extract from JSON-LD if still no description
+    if not prop.description:
+        json_ld = extract_json_ld(soup)
+        if json_ld and "description" in json_ld:
+            prop.description = json_ld.get("description", "")
+
+    # Extract inspection times
+    inspection_elems = soup.select(
+        '[data-testid*="inspection"], '
+        '[class*="inspection-time"], '
+        '[class*="open-for-inspection"]'
+    )
+    for elem in inspection_elems:
+        text = elem.get_text(strip=True)
+        if text:
+            # Try to parse date/time from the text
+            # Common format: "Sat 9 Mar, 10:00am - 10:30am"
+            prop.inspections.append(Inspection(
+                date="",  # Would need date parsing
+                display=text,
+            ))
 
     # Fallback: Try JSON-LD if digitalData didn't have everything
     if not prop.address.full:

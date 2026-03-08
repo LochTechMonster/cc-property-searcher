@@ -27,10 +27,10 @@ Unlike rigid scoring algorithms, property analysis here uses **Claude's judgment
 4. **Provide a nuanced score** (not a formula) with detailed reasoning
 
 This catches things algorithms miss:
-- "Has dishwasher" in features but none visible in kitchen photos
 - Second bedroom too small to actually be a study
 - Building looks dated despite "modern" in description
 - Wide-angle lens making rooms look bigger than reality
+- Claims in listing not matching what's visible in photos
 
 ## Quick Start
 

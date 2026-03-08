@@ -35,7 +35,7 @@ preferences.md
 
 Read each image in `output/<suburb>/<property-id>/images/` to visually inspect:
 - Living areas (size, layout, natural light)
-- Kitchen (size, island bench, dishwasher, storage)
+- Kitchen (size, island bench, storage)
 - Bedrooms (size, could second bedroom be a study?)
 - Bathrooms (condition, bathtub vs shower)
 - Balcony/outdoor space
@@ -106,12 +106,10 @@ From preferences.md, pay special attention to:
 **Medium Priority:**
 - Large kitchen with island
 - Balcony/outdoor space
-- Dishwasher (check kitchen images carefully)
 - North aspect / natural light
 - Low strata fees
 
 **Check in Images:**
-- Is there actually a dishwasher? (often not visible in listings)
 - AC units - split system or ducted?
 - Real size of rooms vs wide-angle lens distortion
 - Building age and style
@@ -122,4 +120,3 @@ From preferences.md, pay special attention to:
 - "Analyze the property at output/marrickville/12345678"
 - "Score the hurstville apartment based on my preferences"
 - "Review the images for that domain property and tell me what you think"
-- "Is there a dishwasher in that wolli creek apartment?"

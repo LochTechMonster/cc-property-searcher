@@ -33,13 +33,12 @@ Read EVERY image file. For each image, note:
 - What room/area it shows
 - Size impression (accounting for wide-angle lens distortion)
 - Condition and quality
-- Presence of key features (AC units, dishwasher, storage, etc.)
+- Presence of key features (AC units, storage, etc.)
 - Any red flags or standout features
 
 ### Step 3: Cross-Reference Claims
 
 Compare what metadata claims vs what images show:
-- "Dishwasher" listed but none visible in kitchen photos?
 - "Spacious" but rooms look tight?
 - "Modern" but fixtures look dated?
 - Building exterior - does it match the marketed image?
@@ -65,7 +64,6 @@ Provide a score out of 100 based on holistic assessment against preferences.
 - Internal area > 90 sqm
 - Large kitchen with island bench
 - Balcony/outdoor space
-- Dishwasher
 - Low strata fees
 
 ### Step 5: Write Report
@@ -126,6 +124,5 @@ Create a detailed report in this format:
 
 - Be honest and critical - this helps the user make good decisions
 - Trust your visual assessment over listing descriptions
-- Consider both current state and potential (e.g., "no dishwasher but plumbing exists")
 - Factor in location quality relative to preferences
 - Don't inflate scores to be nice - accuracy matters

@@ -43,9 +43,9 @@ Unlike rigid scoring algorithms, this tool uses Claude's judgment:
 4. **Provide nuanced score** - with detailed reasoning, not a formula
 
 This catches things like:
-- "Has dishwasher" in features but none visible in photos
 - Second bedroom too small to be a usable study
 - Wide-angle lens distortion making rooms look bigger
+- Claims in listing not matching what's visible in photos
 
 ## Output Structure
 
