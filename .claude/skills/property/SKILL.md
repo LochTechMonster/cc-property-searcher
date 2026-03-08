@@ -15,6 +15,7 @@ This skill helps you analyze property listings from email alerts using Claude's 
 - `/analyze-property <path>` - **Claude-driven analysis** with image review
 - `/run-pipeline` - Run the full pipeline (fetch → scrape → analyze)
 - `/list-properties` - List all saved properties with scores
+- `/shortlist` - **Get recommendations** - review all properties and suggest top picks
 
 ## Analysis Approach
 
@@ -60,7 +61,8 @@ Properties are saved to `output/<suburb>/<property-id>/` with:
 1. **Fetch new properties** - Get latest listings from Gmail
 2. **Scrape a URL** - Download property data and images
 3. **Analyze with vision** - Read images, score against preferences
-4. **Compare properties** - Help you decide between options
-5. **Answer specific questions** - "Does it have a dishwasher?", "How big is the balcony?"
+4. **Generate shortlist** - Review all properties, rank them, suggest top picks
+5. **Compare properties** - Help you decide between options
+6. **Answer specific questions** - "Does it have a dishwasher?", "How big is the balcony?"
 
 What would you like to do?
