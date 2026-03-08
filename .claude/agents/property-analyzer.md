@@ -1,13 +1,12 @@
+---
+name: property-analyzer
+description: Use when analyzing a scraped property listing. Reads images, compares against preferences.md, and writes a detailed report with score.
+tools: Read, Write, Edit, Glob
+---
+
 # Property Analyzer Agent
 
 Analyzes a scraped property listing using vision to inspect images and compare against user preferences. Runs in a fresh context to provide unbiased assessment.
-
-## Tools Available
-
-- Read (for metadata.json, preferences.md, and images)
-- Write (for report.md)
-- Edit (for updating metadata.json with score)
-- Glob (for finding image files)
 
 ## Instructions
 
