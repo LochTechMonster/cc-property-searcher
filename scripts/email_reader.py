@@ -11,7 +11,7 @@ from datetime import datetime, timedelta, timezone
 from email import policy
 from email.parser import BytesParser
 from typing import Optional
-from urllib.parse import urlparse
+from urllib.parse import urlparse, parse_qs, unquote
 
 import requests
 from bs4 import BeautifulSoup
@@ -124,6 +124,16 @@ def resolve_tracking_url(url: str, max_redirects: int = 10) -> Optional[str]:
                 if location.startswith("/"):
                     parsed = urlparse(current_url)
                     location = f"{parsed.scheme}://{parsed.netloc}{location}"
+
+                # Domain uses app.link redirects with $original_url parameter
+                # Extract the actual property URL from the redirect
+                if "app.link" in location or "/app/" in location:
+                    parsed = urlparse(location)
+                    params = parse_qs(parsed.query)
+                    if "$original_url" in params:
+                        original = unquote(params["$original_url"][0])
+                        if is_property_url(original):
+                            return original
 
                 current_url = location
 
