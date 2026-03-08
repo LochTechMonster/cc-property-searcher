@@ -38,56 +38,177 @@ if [ ! -f "$PYTHON" ]; then
     exit 1
 fi
 
-echo "=== Property Preloader ==="
-echo "Looking back $DAYS days..."
+echo "╔════════════════════════════════════════════════════════════╗"
+echo "║              Property Preloader                            ║"
+echo "╚════════════════════════════════════════════════════════════╝"
+echo ""
+echo "Settings:"
+echo "  • Days to look back: $DAYS"
+echo "  • Verbose mode: ${VERBOSE:-False}"
 echo ""
 
 # Run the domain pipeline and save realestate URLs
 $PYTHON -c "
 import json
-from scripts.pipeline import run_domain_pipeline
-from scripts.config import Config
+import sys
+from datetime import datetime
 
+print('━' * 60)
+print('Phase 1: Connecting to Gmail')
+print('━' * 60)
+print()
+
+from scripts.config import Config
+from scripts.email_reader import fetch_property_emails
+from scripts.seen import SeenProperties
+
+config = Config()
+seen = SeenProperties()
+
+print('  [1/3] Loading configuration...')
+gmail_config = config.gmail
+print(f'        Email: {gmail_config.get(\"email\", \"not configured\")}')
+print(f'        Labels: {gmail_config.get(\"labels\", [])}')
+print()
+
+print('  [2/3] Connecting to IMAP server...')
 verbose = ${VERBOSE:-False}
-scraped, realestate_urls = run_domain_pipeline(Config(), days=$DAYS, verbose=verbose)
+
+try:
+    urls = fetch_property_emails(config=config, days=$DAYS, seen=seen, verbose=verbose)
+    print(f'        ✓ Connection successful')
+    print()
+    print('  [3/3] Extracting property URLs...')
+    print(f'        Found {len(urls)} total URLs')
+except Exception as e:
+    print(f'        ✗ Error: {e}')
+    sys.exit(1)
+
+# Separate by source
+domain_urls = [u for u in urls if 'domain.com.au' in u]
+realestate_urls = [u for u in urls if 'realestate.com.au' in u]
 
 print()
-print(f'✓ Scraped {len(scraped)} domain.com.au properties')
+print(f'        • domain.com.au: {len(domain_urls)}')
+print(f'        • realestate.com.au: {len(realestate_urls)}')
+print()
 
-# Save realestate URLs for Claude to process
+if not domain_urls and not realestate_urls:
+    print('No new properties found. Done!')
+    sys.exit(0)
+
+print('━' * 60)
+print('Phase 2: Scraping domain.com.au')
+print('━' * 60)
+print()
+
+if not domain_urls:
+    print('  No domain.com.au URLs to scrape')
+else:
+    from scripts.scraper import scrape_and_save
+    import time
+
+    scraped_paths = []
+    request_delay = config.scraping.get('request_delay', 1.5)
+
+    for i, url in enumerate(domain_urls, 1):
+        # Extract property ID from URL for display
+        import re
+        prop_id_match = re.search(r'-(\d{9,})(?:\?|$)', url)
+        prop_id = prop_id_match.group(1) if prop_id_match else 'unknown'
+
+        print(f'  [{i}/{len(domain_urls)}] Property {prop_id}')
+        print(f'        URL: {url[:70]}...' if len(url) > 70 else f'        URL: {url}')
+
+        try:
+            prop = scrape_and_save(url, config=config)
+            suburb = prop.address.suburb or 'unknown'
+            path = f'output/{suburb.lower().replace(\" \", \"-\")}/{prop.id}'
+            scraped_paths.append(path)
+
+            # Mark as seen
+            seen.add(prop.id, url, prop.source)
+            seen.save()
+
+            print(f'        ✓ {prop.address.full}')
+            print(f'        ✓ {len(prop.images)} images downloaded')
+            print(f'        → Saved to {path}/')
+        except Exception as e:
+            print(f'        ✗ Error: {e}')
+
+        print()
+
+        # Rate limiting
+        if i < len(domain_urls):
+            time.sleep(request_delay)
+
+    print(f'  Scraped {len(scraped_paths)}/{len(domain_urls)} properties')
+
+print()
+print('━' * 60)
+print('Phase 3: Saving pending realestate.com.au URLs')
+print('━' * 60)
+print()
+
 if realestate_urls:
     with open('pending_realestate.json', 'w') as f:
         json.dump(realestate_urls, f, indent=2)
-    print(f'✓ Saved {len(realestate_urls)} realestate.com.au URLs to pending_realestate.json')
+    print(f'  ✓ Saved {len(realestate_urls)} URLs to pending_realestate.json')
+    print()
+    for i, url in enumerate(realestate_urls, 1):
+        prop_id_match = re.search(r'-(\d{9,})(?:\?|$)', url)
+        prop_id = prop_id_match.group(1) if prop_id_match else 'unknown'
+        print(f'    {i}. {prop_id}')
 else:
-    # Clear the file if no URLs
     import os
     if os.path.exists('pending_realestate.json'):
         os.remove('pending_realestate.json')
-    print('  No realestate.com.au URLs found')
+    print('  No realestate.com.au URLs to save')
+
+print()
 "
 
 echo ""
-echo "=== Properties Ready for Analysis ==="
+echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+echo "Phase 4: Summary"
+echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+echo ""
+
 $PYTHON -c "
 from scripts.output import list_unanalyzed
+import os
 
 paths = list_unanalyzed()
+pending_rea = os.path.exists('pending_realestate.json')
+
+print('  Properties ready for analysis:')
 if not paths:
-    print('All scraped properties already analyzed!')
+    print('    All scraped properties already analyzed!')
 else:
-    print(f'{len(paths)} properties need Claude analysis:')
-    for p in sorted(paths)[-10:]:
-        print(f'  {p}')
-    if len(paths) > 10:
-        print(f'  ... and {len(paths)-10} more')
+    print(f'    {len(paths)} unanalyzed properties')
+    print()
+    for p in sorted(paths)[-5:]:
+        print(f'      • {p}')
+    if len(paths) > 5:
+        print(f'      ... and {len(paths)-5} more')
+
+print()
+if pending_rea:
+    import json
+    with open('pending_realestate.json') as f:
+        rea_urls = json.load(f)
+    print(f'  Pending realestate.com.au: {len(rea_urls)} URLs')
+else:
+    print('  Pending realestate.com.au: None')
 "
 
 echo ""
-echo "=== Next Step ==="
-echo "Run in Claude Code:"
-echo "  /property:process-preloaded"
-echo ""
-echo "This will:"
-echo "  1. Scrape any pending realestate.com.au URLs (Playwright)"
-echo "  2. Analyze all unanalyzed properties (Claude vision)"
+echo "╔════════════════════════════════════════════════════════════╗"
+echo "║  Next Step                                                 ║"
+echo "╠════════════════════════════════════════════════════════════╣"
+echo "║  Run in Claude Code:                                       ║"
+echo "║                                                            ║"
+echo "║    /property:process-preloaded   (full - scrape REA too)  ║"
+echo "║    /property:analyze-preloaded   (quick - analyze only)   ║"
+echo "║                                                            ║"
+echo "╚════════════════════════════════════════════════════════════╝"
