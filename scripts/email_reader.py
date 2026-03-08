@@ -174,6 +174,81 @@ def extract_links_from_html(html_content: str) -> list[str]:
     return links
 
 
+def extract_property_links_from_html(html_content: str) -> list[str]:
+    """Extract likely property links from HTML email content.
+
+    Filters out header/footer links (unsubscribe, ads, etc.) based on
+    link text and image alt attributes to avoid unnecessary HTTP requests.
+
+    Args:
+        html_content: HTML email body
+
+    Returns:
+        List of URLs likely to be property links
+    """
+    soup = BeautifulSoup(html_content, "lxml")
+    links = []
+
+    # Patterns that indicate non-property links
+    skip_patterns = [
+        "unsubscribe",
+        "update your",
+        "manage your",
+        "advertisement",
+        "track property",
+        "enter address",
+        "see properties",
+        "view all",
+        "privacy",
+        "terms",
+    ]
+
+    # Patterns that indicate property links
+    property_patterns = [
+        "view property",
+        r"\d+/\d+",  # Unit numbers like 706/2
+        r"\d+\s+\w+\s+(street|st|road|rd|avenue|ave|drive|dr|lane|ln|place|pl|crescent|cres)",
+    ]
+
+    import re
+
+    for a_tag in soup.find_all("a", href=True):
+        href = a_tag["href"]
+        if not href or not href.startswith("http"):
+            continue
+
+        # Only process tracking URLs
+        if not is_tracking_url(href):
+            continue
+
+        # Get link text and image alt
+        text = a_tag.get_text(strip=True).lower()
+        img = a_tag.find("img")
+        alt = img.get("alt", "").lower() if img else ""
+        combined = f"{text} {alt}"
+
+        # Skip if matches non-property patterns
+        if any(skip in combined for skip in skip_patterns):
+            continue
+
+        # Include if matches property patterns
+        is_property = False
+        for pattern in property_patterns:
+            if re.search(pattern, combined, re.IGNORECASE):
+                is_property = True
+                break
+
+        # Also include /uni/ss/ links (realestate property links)
+        # but exclude generic /ss/ links (header/footer)
+        if "/uni/ss/" in href:
+            is_property = True
+
+        if is_property:
+            links.append(href)
+
+    return links
+
+
 def parse_email_body(raw_email: bytes) -> tuple[str, str]:
     """Parse email and extract plain text and HTML bodies.
 
@@ -325,29 +400,30 @@ def fetch_property_emails(
                         print(f"[debug]   No HTML content")
                     continue
 
-                # Extract links
-                links = extract_links_from_html(html_content)
-                tracking_links = [l for l in links if is_tracking_url(l)]
-                direct_links = [l for l in links if is_property_url(l)]
+                # Extract links - use smart extraction to filter out header/footer links
+                all_links = extract_links_from_html(html_content)
+                property_links = extract_property_links_from_html(html_content)
+                direct_links = [l for l in all_links if is_property_url(l)]
 
                 if verbose:
-                    print(f"[debug]   Links: {len(links)} total, {len(tracking_links)} tracking, {len(direct_links)} direct")
+                    print(f"[debug]   Links: {len(all_links)} total, {len(property_links)} likely property, {len(direct_links)} direct")
 
                 # Find property URLs
                 resolved_count = 0
-                for link in links:
-                    # Direct property URL
-                    if is_property_url(link):
-                        all_property_urls.append(link)
-                    # Tracking URL - resolve it
-                    elif is_tracking_url(link):
-                        resolved = resolve_tracking_url(link)
-                        if resolved:
-                            all_property_urls.append(resolved)
-                            resolved_count += 1
 
-                if verbose and tracking_links:
-                    print(f"[debug]   Resolved {resolved_count}/{len(tracking_links)} tracking URLs")
+                # First add any direct property URLs
+                for link in direct_links:
+                    all_property_urls.append(link)
+
+                # Then resolve likely property tracking links
+                for link in property_links:
+                    resolved = resolve_tracking_url(link)
+                    if resolved:
+                        all_property_urls.append(resolved)
+                        resolved_count += 1
+
+                if verbose and property_links:
+                    print(f"[debug]   Resolved {resolved_count}/{len(property_links)} tracking URLs")
 
     if verbose:
         print(f"[debug] Total URLs before dedup: {len(all_property_urls)}")
