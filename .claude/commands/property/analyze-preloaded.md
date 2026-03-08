@@ -1,39 +1,15 @@
 ---
-description: Analyze pre-scraped properties - run Python first, then Claude vision analysis
+description: Quick analysis only - skip realestate scraping, just analyze what's already scraped
 ---
 
-# Analyze Preloaded Properties
+# Analyze Only (Quick)
 
-Two-phase workflow: You run Python CLI to scrape, then invoke this command for Claude to analyze.
+Analyzes properties already in `output/` without scraping anything new. Use this when:
+- You only care about domain.com.au properties
+- You want quick recommendations now
+- You'll scrape realestate.com.au later
 
-## Phase 1: You Run Python (Terminal)
-
-Run these commands in your terminal before invoking Claude:
-
-```bash
-cd /Users/bytedance/dev/property
-source .venv/bin/activate
-
-# Fetch and scrape domain.com.au properties (fast)
-python -c "
-from scripts.pipeline import run_domain_pipeline
-from scripts.config import Config
-scraped, skipped = run_domain_pipeline(Config(), days=7)
-print(f'Scraped: {len(scraped)}, Skipped realestate: {len(skipped)}')
-"
-
-# List what needs analysis
-python -c "
-from scripts.output import list_unanalyzed
-paths = list_unanalyzed()
-print(f'{len(paths)} properties need analysis:')
-for p in paths: print(f'  {p}')
-"
-```
-
-## Phase 2: Invoke This Command
-
-Once scraping is done, come back to Claude and run:
+## Usage
 
 ```
 /property:analyze-preloaded
@@ -45,9 +21,8 @@ $ARGUMENTS
 
 - No args → Analyze all unanalyzed properties
 - `--limit N` → Only analyze first N properties
-- `--path <path>` → Analyze specific property
 
-## Workflow (Claude)
+## Workflow
 
 ### Step 1: Find Unanalyzed Properties
 
@@ -61,7 +36,7 @@ for p in paths:
 "
 ```
 
-Parse the output to get list of paths.
+If count is 0, report "All properties already analyzed!" and stop.
 
 ### Step 2: Spawn Parallel Analyzers
 
@@ -77,7 +52,7 @@ Spawn ALL analyzers in parallel (one Agent tool call per property, all in the sa
 
 ### Step 3: Wait and Collect Results
 
-Wait for all background agents to complete. As each finishes, note:
+Wait for all background agents to complete. Track:
 - Property address
 - Score
 - Key highlights
@@ -88,103 +63,45 @@ Wait for all background agents to complete. As each finishes, note:
 cd /Users/bytedance/dev/property && .venv/bin/python -m scripts.summary
 ```
 
-### Step 5: Report to User
+### Step 5: Report Results
 
-Present results as a ranked table:
-
-| Score | Address | Price | Key Insight |
-|-------|---------|-------|-------------|
-| 85 | 123 Main St, Mascot | $950K | Great size, near station |
-| 72 | 456 Park Ave | $1.1M | Good layout, dated kitchen |
-
-## Full Terminal Script
-
-Copy-paste this entire block to preload everything:
-
-```bash
-#!/bin/bash
-cd /Users/bytedance/dev/property
-source .venv/bin/activate
-
-echo "=== Fetching and Scraping ==="
-python -c "
-from scripts.pipeline import run_domain_pipeline
-from scripts.config import Config
-scraped, skipped = run_domain_pipeline(Config(), days=7, verbose=True)
-print()
-print(f'✓ Scraped {len(scraped)} domain.com.au properties')
-if skipped:
-    print(f'⚠ Skipped {len(skipped)} realestate.com.au URLs (need Playwright)')
-"
-
-echo ""
-echo "=== Properties Ready for Analysis ==="
-python -c "
-from scripts.output import list_unanalyzed
-paths = list_unanalyzed()
-print(f'{len(paths)} properties need Claude analysis:')
-for p in sorted(paths)[-10:]:
-    print(f'  {p}')
-if len(paths) > 10:
-    print(f'  ... and {len(paths)-10} more')
-"
-
-echo ""
-echo "=== Next Step ==="
-echo "Run in Claude Code: /property:analyze-preloaded"
-```
-
-## Example Session
-
-**Terminal:**
-```
-$ ./preload.sh
-=== Fetching and Scraping ===
-=== Fetching emails ===
-Found 8 domain.com.au URLs
-  (Skipping 3 realestate.com.au - use /property:run-hybrid)
-
-=== Scraping 8 properties ===
-[1/8] https://www.domain.com.au/1-123-main...
-  ✓ Saved: output/mascot/2020631440/
-...
-
-✓ Scraped 8 domain.com.au properties
-⚠ Skipped 3 realestate.com.au URLs (need Playwright)
-
-=== Properties Ready for Analysis ===
-8 properties need Claude analysis:
-  output/hurstville/2020631440
-  output/mascot/2020594744
-  ...
-
-=== Next Step ===
-Run in Claude Code: /property:analyze-preloaded
-```
-
-**Claude Code:**
-```
-> /property:analyze-preloaded
-
-Found 8 unanalyzed properties. Spawning analyzers...
-
-  ✓ hurstville/2020631440: 74/100
-  ✓ mascot/2020594744: 68/100
-  ✓ rockdale/2020663750: 72/100
-  ...
-
-# Results
+Present as ranked table:
 
 | Score | Address | Price | Beds | Baths |
 |-------|---------|-------|------|-------|
+| 85 | 123 Main St, Mascot | $950K | 2 | 2 |
+| 72 | 456 Park Ave, Hurstville | $780K | 2 | 2 |
+
+## Comparison with Other Commands
+
+| Command | Scrapes REA? | Analyzes? | Use When |
+|---------|--------------|-----------|----------|
+| `/property:analyze-preloaded` | No | Yes | Quick results, domain-only |
+| `/property:process-preloaded` | Yes | Yes | Full processing after preload |
+| `/property:run-domain` | N/A | Yes | All-in-one domain pipeline |
+
+## Example
+
+```
+> /property:analyze-preloaded
+
+Found 5 unanalyzed properties. Spawning analyzers...
+
+  ✓ mascot/2020631440: 78/100
+  ✓ hurstville/2020594744: 74/100
+  ✓ rockdale/2020663750: 72/100
+  ✓ zetland/2020538146: 68/100
+  ✓ waterloo/2020577199: 72/100
+
+# Results - 2026-03-08
+
+| Score | Address | Price | Beds | Baths |
+|-------|---------|-------|------|-------|
+| 78 | 1001/39 Kent Rd, Mascot | Contact Agent | 2 | 2 |
 | 74 | 608/1b Pearl St, Hurstville | $780-830K | 2 | 2 |
 | 72 | High Level/395 Princes Hwy | $735K | 2 | 2 |
-...
+| 72 | 196/806 Bourke St, Waterloo | Sale | 2 | 2 |
+| 68 | 60/3 Defries Ave, Zetland | Contact Agent | 2 | 2 |
+
+Summary saved to output/summary.md
 ```
-
-## Benefits
-
-- **Speed**: Python scraping runs at full speed without Claude overhead
-- **Cost**: Only pay for Claude tokens during analysis phase
-- **Control**: You decide when to scrape vs analyze
-- **Resumable**: If analysis is interrupted, just re-run - already-analyzed properties are skipped
