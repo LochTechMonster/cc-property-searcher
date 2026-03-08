@@ -200,6 +200,7 @@ def fetch_property_emails(
     days: int = 7,
     max_emails: Optional[int] = None,
     seen: Optional[SeenProperties] = None,
+    verbose: bool = False,
 ) -> list[str]:
     """Fetch property URLs from Gmail alerts.
 
@@ -208,6 +209,7 @@ def fetch_property_emails(
         days: Number of days to look back
         max_emails: Maximum number of emails to process (optional, processes all if None)
         seen: SeenProperties handler to skip duplicates (optional)
+        verbose: Print debug output during processing
 
     Returns:
         List of resolved property URLs (new properties not in seen list)
@@ -232,9 +234,17 @@ def fetch_property_emails(
     # Calculate cutoff date
     cutoff_date = datetime.now(timezone.utc) - timedelta(days=days)
 
+    if verbose:
+        print(f"[debug] Connecting to {imap_server}...")
+        print(f"[debug] Labels: {labels}")
+        print(f"[debug] Senders filter: {len(senders)} configured")
+
     # Connect to Gmail
     with IMAPClient(imap_server, ssl=True) as client:
         client.login(email_address, app_password)
+
+        if verbose:
+            print("[debug] Login successful")
 
         all_property_urls: list[str] = []
         emails_processed = 0
@@ -243,8 +253,9 @@ def fetch_property_emails(
         for label in labels:
             try:
                 client.select_folder(label, readonly=True)
-            except Exception:
-                # Label might not exist
+            except Exception as e:
+                if verbose:
+                    print(f"[debug] Failed to select folder '{label}': {e}")
                 continue
 
             # Build search criteria
@@ -252,6 +263,9 @@ def fetch_property_emails(
 
             # Search for messages
             message_ids = client.search(search_criteria)
+
+            if verbose:
+                print(f"[debug] Found {len(message_ids)} messages in '{label}'")
 
             if not message_ids:
                 continue
@@ -281,20 +295,36 @@ def fetch_property_emails(
                         sender_addr = f"{mailbox}@{host}"
 
                     if not any(s.lower() in sender_addr.lower() for s in senders):
+                        if verbose:
+                            print(f"[debug] Skipping email from: {sender_addr}")
                         continue
 
                 emails_processed += 1
+
+                # Get subject for logging
+                subject = ""
+                if verbose and envelope.subject:
+                    subject = envelope.subject.decode("utf-8", errors="replace") if isinstance(envelope.subject, bytes) else envelope.subject
+                    print(f"[debug] Processing email {emails_processed}: {subject[:50]}...")
 
                 # Parse email body
                 _, html_content = parse_email_body(raw_email)
 
                 if not html_content:
+                    if verbose:
+                        print(f"[debug]   No HTML content")
                     continue
 
                 # Extract links
                 links = extract_links_from_html(html_content)
+                tracking_links = [l for l in links if is_tracking_url(l)]
+                direct_links = [l for l in links if is_property_url(l)]
+
+                if verbose:
+                    print(f"[debug]   Links: {len(links)} total, {len(tracking_links)} tracking, {len(direct_links)} direct")
 
                 # Find property URLs
+                resolved_count = 0
                 for link in links:
                     # Direct property URL
                     if is_property_url(link):
@@ -304,6 +334,13 @@ def fetch_property_emails(
                         resolved = resolve_tracking_url(link)
                         if resolved:
                             all_property_urls.append(resolved)
+                            resolved_count += 1
+
+                if verbose and tracking_links:
+                    print(f"[debug]   Resolved {resolved_count}/{len(tracking_links)} tracking URLs")
+
+    if verbose:
+        print(f"[debug] Total URLs before dedup: {len(all_property_urls)}")
 
     # Deduplicate by property ID
     unique_urls: dict[str, str] = {}
@@ -313,6 +350,11 @@ def fetch_property_emails(
             # Check if already seen
             if seen is None or not seen.is_seen(prop_id):
                 unique_urls[prop_id] = url
+            elif verbose:
+                print(f"[debug] Skipping seen property: {prop_id}")
+
+    if verbose:
+        print(f"[debug] Unique properties: {len(unique_urls)}")
 
     return list(unique_urls.values())
 
@@ -347,6 +389,12 @@ def main():
         action="store_true",
         help="Skip properties already in seen.json",
     )
+    parser.add_argument(
+        "--verbose",
+        "-v",
+        action="store_true",
+        help="Print debug output during processing",
+    )
 
     args = parser.parse_args()
 
@@ -357,7 +405,11 @@ def main():
         limit_msg = f" (max {args.max_emails} emails)" if args.max_emails else ""
         print(f"Fetching property emails from last {args.days} days{limit_msg}...")
         urls = fetch_property_emails(
-            config=config, days=args.days, max_emails=args.max_emails, seen=seen
+            config=config,
+            days=args.days,
+            max_emails=args.max_emails,
+            seen=seen,
+            verbose=args.verbose,
         )
 
         if urls:

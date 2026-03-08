@@ -27,6 +27,7 @@ python -m scripts.email_reader --days 1 --max-emails 10
 - `--days N` / `-d N` - Number of days to look back (default: 7)
 - `--max-emails N` / `-n N` - Maximum number of emails to process (default: all)
 - `--skip-seen` - Skip properties already in seen.json
+- `--verbose` / `-v` - Print debug output during processing
 - `--config FILE` - Path to preferences.md config file
 
 ## What it does
