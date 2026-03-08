@@ -61,9 +61,10 @@ gmail:
   imap_server: "imap.gmail.com"
   # Credentials loaded from credentials.yaml (see credentials.yaml.example)
   labels:
-    - "property-alerts"
+    - "INBOX"
   senders:
     - "no-reply@realestate.com.au"
+    - "noreply@domain.com.au"
     - "alerts@domain.com.au"
     - "HomeAlert@replies.domain.com.au"
     - "email@campaign.realestate.com.au"

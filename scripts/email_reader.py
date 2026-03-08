@@ -30,7 +30,7 @@ USER_AGENT = (
 # Tracking URL patterns to look for
 TRACKING_PATTERNS = [
     r"ablink\.campaign\.realestate\.com\.au",
-    r"[a-z]+\.domain\.com\.au/uni/ss",
+    r"[a-zA-Z0-9]+\.domain\.com\.au/uni/ss",  # Domain uses hex subdomain
     r"click\..*\.realestate\.com\.au",
     r"email\..*\.domain\.com\.au",
 ]
@@ -198,6 +198,7 @@ def parse_email_body(raw_email: bytes) -> tuple[str, str]:
 def fetch_property_emails(
     config: Optional[Config] = None,
     days: int = 7,
+    max_emails: Optional[int] = None,
     seen: Optional[SeenProperties] = None,
 ) -> list[str]:
     """Fetch property URLs from Gmail alerts.
@@ -205,6 +206,7 @@ def fetch_property_emails(
     Args:
         config: Configuration object (optional, will load default)
         days: Number of days to look back
+        max_emails: Maximum number of emails to process (optional, processes all if None)
         seen: SeenProperties handler to skip duplicates (optional)
 
     Returns:
@@ -235,6 +237,7 @@ def fetch_property_emails(
         client.login(email_address, app_password)
 
         all_property_urls: list[str] = []
+        emails_processed = 0
 
         # Search in each label
         for label in labels:
@@ -253,6 +256,13 @@ def fetch_property_emails(
             if not message_ids:
                 continue
 
+            # Limit number of emails if specified
+            if max_emails is not None:
+                remaining = max_emails - emails_processed
+                if remaining <= 0:
+                    break
+                message_ids = message_ids[:remaining]
+
             # Fetch messages
             messages = client.fetch(message_ids, ["ENVELOPE", "BODY[]"])
 
@@ -265,10 +275,15 @@ def fetch_property_emails(
                     sender_addr = ""
                     if envelope.from_:
                         sender_obj = envelope.from_[0]
-                        sender_addr = f"{sender_obj.mailbox}@{sender_obj.host}"
+                        # Decode bytes to string if needed
+                        mailbox = sender_obj.mailbox.decode() if isinstance(sender_obj.mailbox, bytes) else sender_obj.mailbox
+                        host = sender_obj.host.decode() if isinstance(sender_obj.host, bytes) else sender_obj.host
+                        sender_addr = f"{mailbox}@{host}"
 
                     if not any(s.lower() in sender_addr.lower() for s in senders):
                         continue
+
+                emails_processed += 1
 
                 # Parse email body
                 _, html_content = parse_email_body(raw_email)
@@ -315,6 +330,13 @@ def main():
         help="Number of days to look back (default: 7)",
     )
     parser.add_argument(
+        "--max-emails",
+        "-n",
+        type=int,
+        default=None,
+        help="Maximum number of emails to process (default: all)",
+    )
+    parser.add_argument(
         "--config",
         "-c",
         default="preferences.md",
@@ -332,8 +354,11 @@ def main():
         config = Config(args.config)
         seen = SeenProperties() if args.skip_seen else None
 
-        print(f"Fetching property emails from last {args.days} days...")
-        urls = fetch_property_emails(config=config, days=args.days, seen=seen)
+        limit_msg = f" (max {args.max_emails} emails)" if args.max_emails else ""
+        print(f"Fetching property emails from last {args.days} days{limit_msg}...")
+        urls = fetch_property_emails(
+            config=config, days=args.days, max_emails=args.max_emails, seen=seen
+        )
 
         if urls:
             print(f"\nFound {len(urls)} property URLs:")
