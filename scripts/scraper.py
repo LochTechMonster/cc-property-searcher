@@ -294,9 +294,22 @@ def scrape_realestate(url: str, html: str) -> Property:
         '[class*="inspection"], '
         '[class*="open-home"]'
     )
+    seen_inspections = set()
     for elem in inspection_elems:
         text = elem.get_text(strip=True)
-        if text and len(text) > 5:  # Filter out empty/icon elements
+        # Filter out UI noise - look for actual date/time patterns
+        if text and len(text) > 5 and len(text) < 100:
+            # Skip generic UI text
+            skip_phrases = [
+                "organise", "schedule", "request", "inspection times",
+                "by appointment", "private inspection", "online inspection"
+            ]
+            if any(phrase in text.lower() for phrase in skip_phrases):
+                continue
+            # Deduplicate
+            if text in seen_inspections:
+                continue
+            seen_inspections.add(text)
             prop.inspections.append(Inspection(
                 date="",  # Would need date parsing
                 display=text,
@@ -434,11 +447,22 @@ def scrape_domain(url: str, html: str) -> Property:
         '[class*="inspection-time"], '
         '[class*="open-for-inspection"]'
     )
+    seen_inspections = set()
     for elem in inspection_elems:
         text = elem.get_text(strip=True)
-        if text:
-            # Try to parse date/time from the text
-            # Common format: "Sat 9 Mar, 10:00am - 10:30am"
+        # Filter out UI noise - look for actual date/time patterns
+        if text and len(text) > 5 and len(text) < 100:
+            # Skip generic UI text
+            skip_phrases = [
+                "organise", "schedule", "request", "inspection times",
+                "by appointment", "private inspection", "online inspection"
+            ]
+            if any(phrase in text.lower() for phrase in skip_phrases):
+                continue
+            # Deduplicate
+            if text in seen_inspections:
+                continue
+            seen_inspections.add(text)
             prop.inspections.append(Inspection(
                 date="",  # Would need date parsing
                 display=text,
