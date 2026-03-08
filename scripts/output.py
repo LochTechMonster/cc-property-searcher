@@ -262,3 +262,35 @@ def get_property_path(property_id: str, base_dir: str = "output") -> Optional[Pa
             return property_dir
 
     return None
+
+
+def list_unanalyzed(base_dir: str = "output") -> list[str]:
+    """List property directories that have metadata.json but no report.md.
+
+    Args:
+        base_dir: Base output directory
+
+    Returns:
+        List of paths to unanalyzed property directories
+    """
+    output_path = Path(base_dir)
+    if not output_path.exists():
+        return []
+
+    unanalyzed = []
+
+    for suburb_dir in output_path.iterdir():
+        if not suburb_dir.is_dir() or suburb_dir.name.startswith("."):
+            continue
+
+        for property_dir in suburb_dir.iterdir():
+            if not property_dir.is_dir():
+                continue
+
+            metadata_path = property_dir / "metadata.json"
+            report_path = property_dir / "report.md"
+
+            if metadata_path.exists() and not report_path.exists():
+                unanalyzed.append(str(property_dir))
+
+    return unanalyzed
