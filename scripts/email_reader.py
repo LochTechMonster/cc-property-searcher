@@ -38,7 +38,10 @@ TRACKING_PATTERNS = [
 # Final property URL patterns (what tracking URLs resolve to)
 PROPERTY_URL_PATTERNS = [
     r"realestate\.com\.au/property-",
-    r"domain\.com\.au/[^/]+-\d{9,}",
+    # Domain property URLs have street number/name before suburb
+    # e.g., domain.com.au/123-main-street-mascot-nsw-2020-2020631440
+    # Exclude suburb-only pages like domain.com.au/wentworth-point-nsw-2127-2020650397
+    r"domain\.com\.au/\d+[a-z]?[-/][^/]+-\d{9,}",  # Must start with street number
 ]
 
 
@@ -511,6 +514,11 @@ def main():
         action="store_true",
         help="Print debug output during processing",
     )
+    parser.add_argument(
+        "--json",
+        action="store_true",
+        help="Output URLs as JSON array (for pipeline integration)",
+    )
 
     args = parser.parse_args()
 
@@ -518,8 +526,10 @@ def main():
         config = Config(args.config)
         seen = SeenProperties() if args.skip_seen else None
 
-        limit_msg = f" (max {args.max_emails} emails)" if args.max_emails else ""
-        print(f"Fetching property emails from last {args.days} days{limit_msg}...")
+        if not args.json:
+            limit_msg = f" (max {args.max_emails} emails)" if args.max_emails else ""
+            print(f"Fetching property emails from last {args.days} days{limit_msg}...")
+
         urls = fetch_property_emails(
             config=config,
             days=args.days,
@@ -529,13 +539,20 @@ def main():
         )
 
         if urls:
-            print(f"\nFound {len(urls)} property URLs:")
-            for i, url in enumerate(urls, 1):
-                prop_id = extract_property_id_from_url(url) or "unknown"
-                source = "domain" if "domain.com.au" in url else "realestate"
-                print(f"  {i}. [{source}] {prop_id}: {url}")
+            if args.json:
+                import json
+                print(json.dumps(urls))
+            else:
+                print(f"\nFound {len(urls)} property URLs:")
+                for i, url in enumerate(urls, 1):
+                    prop_id = extract_property_id_from_url(url) or "unknown"
+                    source = "domain" if "domain.com.au" in url else "realestate"
+                    print(f"  {i}. [{source}] {prop_id}: {url}")
         else:
-            print("\nNo new property URLs found.")
+            if args.json:
+                print("[]")
+            else:
+                print("\nNo new property URLs found.")
 
     except Exception as e:
         print(f"Error: {e}", file=sys.stderr)
