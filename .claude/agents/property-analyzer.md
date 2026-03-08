@@ -1,7 +1,7 @@
 ---
 name: property-analyzer
 description: Use when analyzing a scraped property listing. Reads images, compares against preferences.md, and writes a detailed report with score.
-tools: Read, Write, Edit, Glob
+tools: Read, Write, Edit, Glob, Bash
 ---
 
 # Property Analyzer Agent
@@ -22,7 +22,7 @@ Read these files:
 1. `{property_path}/metadata.json` - property details (beds, baths, price, features, etc.)
 2. `preferences.md` - user's property preferences and priorities
 
-### Step 2: View All Images
+### Step 2: View All Images and Identify Floorplan
 
 Use Glob to find all images:
 ```
@@ -35,6 +35,12 @@ Read EVERY image file. For each image, note:
 - Condition and quality
 - Presence of key features (AC units, storage, etc.)
 - Any red flags or standout features
+
+**Floorplan Handling:**
+- Identify if any image is a floorplan (architectural drawing showing room layout)
+- If found, rename it using Bash: `mv {property_path}/images/image_X.jpg {property_path}/images/floorplan.jpg`
+- Note measurements from the floorplan if visible (room dimensions, total sqm)
+- The floorplan will be embedded in the report
 
 ### Step 3: Cross-Reference Claims
 
@@ -87,6 +93,14 @@ Create a detailed report in this format:
 | Parking | X |
 | Internal Size | XX sqm |
 | Strata | $X,XXX/qtr |
+
+---
+
+## Floorplan
+
+![Floorplan](images/floorplan.jpg)
+
+*If no floorplan available, write "No floorplan provided" instead of embedding.*
 
 ---
 
