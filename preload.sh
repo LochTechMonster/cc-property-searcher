@@ -7,13 +7,17 @@ cd "$(dirname "$0")"
 
 # Parse arguments
 DAYS=7
+FROM_DAYS=0
 VERBOSE=""
+SINCE_LAST=""
 while [[ $# -gt 0 ]]; do
     case $1 in
         --days|-d) DAYS="$2"; shift 2 ;;
+        --from-days|-f) FROM_DAYS="$2"; shift 2 ;;
+        --since-last|-s) SINCE_LAST="True"; shift ;;
         --verbose|-v) VERBOSE="True"; shift ;;
         --help|-h)
-            echo "Usage: ./preload.sh [--days N] [--verbose]"
+            echo "Usage: ./preload.sh [OPTIONS]"
             echo ""
             echo "Fetches emails and scrapes domain.com.au properties."
             echo "Saves realestate.com.au URLs for Claude to scrape with Playwright."
@@ -21,8 +25,16 @@ while [[ $# -gt 0 ]]; do
             echo "After running, use /property:process-preloaded in Claude Code."
             echo ""
             echo "Options:"
-            echo "  --days N, -d N    Days to look back (default: 7)"
-            echo "  --verbose, -v     Show detailed output"
+            echo "  --days N, -d N       Days to look back (default: 7)"
+            echo "  --from-days N, -f N  Start from N days ago (for date ranges)"
+            echo "  --since-last, -s     Only fetch emails since last successful fetch"
+            echo "  --verbose, -v        Show detailed output"
+            echo ""
+            echo "Examples:"
+            echo "  ./preload.sh                    # Last 7 days"
+            echo "  ./preload.sh --days 14          # Last 14 days"
+            echo "  ./preload.sh -d 14 -f 7         # Between 7-14 days ago"
+            echo "  ./preload.sh --since-last       # Since last fetch"
             exit 0
             ;;
         *) echo "Unknown option: $1"; exit 1 ;;
@@ -44,6 +56,8 @@ echo "╚═══════════════════════�
 echo ""
 echo "Settings:"
 echo "  • Days to look back: $DAYS"
+echo "  • From days ago: $FROM_DAYS"
+echo "  • Since last fetch: ${SINCE_LAST:-False}"
 echo "  • Verbose mode: ${VERBOSE:-False}"
 echo ""
 
@@ -95,13 +109,34 @@ except Exception as e:
 
 print('  [4/6] Searching emails...', end=' ', flush=True)
 start = time.time()
-cutoff = datetime.now(timezone.utc) - timedelta(days=$DAYS)
+
+# Handle --since-last option
+since_last = ${SINCE_LAST:-False}
+from_days = $FROM_DAYS
+days = $DAYS
+
+if since_last:
+    last_fetch = seen.get_last_fetch_time()
+    if last_fetch:
+        days_since = (datetime.now(timezone.utc) - last_fetch).days + 1
+        print(f'(since {last_fetch.strftime(\"%Y-%m-%d\")}) ', end='', flush=True)
+        days = days_since
+        from_days = 0
+    else:
+        print('(no previous fetch, using --days) ', end='', flush=True)
+
+cutoff = datetime.now(timezone.utc) - timedelta(days=days)
+end_date = datetime.now(timezone.utc) - timedelta(days=from_days) if from_days > 0 else None
+
 all_message_ids = []
 labels = gmail_config.get('labels', ['INBOX'])
 for label in labels:
     try:
         client.select_folder(label, readonly=True)
-        msg_ids = client.search(['SINCE', cutoff.strftime('%d-%b-%Y')])
+        search_criteria = ['SINCE', cutoff.strftime('%d-%b-%Y')]
+        if end_date:
+            search_criteria.extend(['BEFORE', end_date.strftime('%d-%b-%Y')])
+        msg_ids = client.search(search_criteria)
         all_message_ids.extend(msg_ids)
     except Exception as e:
         print(f'(label {label} failed: {e})')
@@ -117,7 +152,10 @@ start = time.time()
 from scripts.email_reader import fetch_property_emails
 verbose = ${VERBOSE:-False}
 try:
-    urls = fetch_property_emails(config=config, days=$DAYS, seen=seen, verbose=verbose, progress=True)
+    urls = fetch_property_emails(config=config, days=days, from_days=from_days, seen=seen, verbose=verbose, progress=True)
+    # Update last fetch time on success
+    seen.set_last_fetch_time()
+    seen.save()
     print(f'        ✓ Done ({time.time()-start:.1f}s)')
 except Exception as e:
     print(f'        ✗ Error: {e}')
