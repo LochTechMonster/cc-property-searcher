@@ -48,6 +48,7 @@ specs/
 .env
 *.pem
 credentials.yaml
+criteria.yaml
 .playwright-mcp/
 
 # Data files (generated during operation)

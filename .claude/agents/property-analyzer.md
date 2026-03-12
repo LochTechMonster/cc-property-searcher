@@ -20,7 +20,8 @@ You will receive a property path like `output/mascot/150522792`.
 
 Read these files:
 1. `{property_path}/metadata.json` - property details (beds, baths, price, features, etc.)
-2. `preferences.md` - user's property preferences and priorities
+2. `criteria.yaml` - user's specific search criteria (must-haves, preferences, avoid list)
+3. `preferences.md` - additional context and scoring guide
 
 ### Step 2: View All Images and Identify Floorplan
 
@@ -63,14 +64,18 @@ Provide a score out of 100 based on holistic assessment against preferences.
 | < 40 | Poor match - doesn't align with preferences |
 
 **Key preferences to evaluate:**
-- Air conditioning (essential)
-- Second bathroom (highly desirable)
-- Proximity to station (< 5 min walk ideal)
-- Study/WFH space
-- Internal area > 90 sqm
-- Large kitchen with island bench
-- Balcony/outdoor space
-- Low strata fees
+
+Read `criteria.yaml` to get the user's specific preferences. This file contains:
+- `property_type`: What type of property they want
+- `bedrooms` / `bathrooms`: Requirements
+- `must_haves`: Deal-breaker features (missing = major penalty)
+- `strong_preferences`: Important but not essential
+- `nice_to_haves`: Bonus points if present
+- `avoid`: Things that should penalize the score
+- `location`: Commute destination, transport requirements
+- `min_size`: Minimum internal area if specified
+
+Score based on how well the property matches THEIR criteria, not generic assumptions.
 
 ### Step 5: Write Report
 

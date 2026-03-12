@@ -1,0 +1,36 @@
+# Property Search Criteria
+# Copy to criteria.yaml and customize, or run /property:setup
+
+property_type: "apartment"  # apartment, house, townhouse, villa, any
+bedrooms: 2
+bathrooms: 2
+
+must_haves:
+  - "Air conditioning"
+  - "Parking space"
+  # Add your deal-breakers here
+
+strong_preferences:
+  - "Modern kitchen"
+  - "Natural light"
+  # Add important-but-not-essential features
+
+nice_to_haves:
+  - "Built-in wardrobes"
+  - "Internal laundry"
+  # Add bonus features
+
+avoid:
+  - "Ground floor"
+  - "Busy roads"
+  # Add things you don't want
+
+location:
+  transport_priority: "important"  # essential, important, somewhat, not_important
+  max_walk_to_station: 10  # minutes
+  commute_destination: "Sydney CBD"
+  factors:
+    - "Quiet street"
+    - "Near shops"
+
+min_size: null  # sqm, or null for no minimum
