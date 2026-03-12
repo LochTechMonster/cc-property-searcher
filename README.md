@@ -40,9 +40,9 @@ The setup wizard will:
 /property:process-preloaded
 ```
 
-This separates:
-- **Python** (fast): Email fetching, domain.com.au scraping
-- **Claude** (AI required): Realestate.com.au scraping (Playwright), vision analysis
+**Why preload?** Processing a week of property alerts can take 1+ hours and consume significant Claude tokens. The preload script handles the token-free work (email fetching, domain.com.au scraping) outside of Claude, so you only pay for what requires AI:
+- **Python** (free, fast): Email fetching, domain.com.au scraping, URL resolution
+- **Claude** (tokens): Realestate.com.au scraping (Playwright for bot bypass), vision analysis
 
 ### Pipeline Commands
 
