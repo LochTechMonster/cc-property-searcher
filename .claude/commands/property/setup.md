@@ -62,29 +62,77 @@ If it fails, help them troubleshoot.
 
 ## Phase 5: Property Preferences Quiz
 
-Use AskUserQuestion to ask about their preferences. Group into batches of 2-4 questions.
+Use AskUserQuestion to discover what the user is looking for. Don't assume any particular property type.
 
-### Must-Haves
-- Is air conditioning essential?
-- Do you need a second bathroom?
-- How close to a train station? (< 5 min / < 8 min / < 15 min / doesn't matter)
+### Property Type & Basics
+Ask open-ended questions to understand what they're searching for:
+
+1. "What type of property are you looking for?"
+   - Options: Apartment, Townhouse, House, Villa/Duplex, Any/Flexible
+
+2. "How many bedrooms do you need?"
+   - Options: 1, 2, 3, 4+, Flexible
+
+3. "How many bathrooms do you need?"
+   - Options: 1, 1.5+, 2+, Flexible
+
+### Must-Have Features
+Ask what features are essential (deal-breakers if missing). Use multiSelect:
+
+"Which features are MUST-HAVES for you? (select all that apply)"
+- Air conditioning
+- Parking space
+- Outdoor space (balcony/courtyard/garden)
+- Study/home office space
+- Storage/lock-up
+- Pet-friendly
+- Wheelchair accessible
+- None of these are deal-breakers
 
 ### Strong Preferences
-- Do you work from home / need a study?
-- Minimum internal size? (> 100 sqm / > 90 sqm / > 80 sqm / no preference)
-- Is a good-sized kitchen important?
-- Do you want a balcony/outdoor space?
+"Which features are STRONG PREFERENCES? (nice to have but not deal-breakers)"
+- Modern kitchen
+- Multiple bathrooms
+- Internal laundry
+- Natural light / north aspect
+- Low strata fees
+- Recently renovated
+- Separate living/dining
+- Built-in wardrobes
 
-### Nice-to-Haves
-- Would a third bedroom be a bonus?
-- Would you consider a townhouse?
-- Is north-facing aspect important?
-- Strata fee preference? (< $1000 / < $1400 / < $2000 / no preference)
+### Location & Commute
+1. "How important is proximity to public transport?"
+   - Essential (< 5 min walk)
+   - Important (< 10 min walk)
+   - Somewhat important (< 15 min)
+   - Not important
 
-### Location
-- What's your commute destination? (for scoring travel times)
-- Consider suburb growth potential in scoring?
-- Consider rental yield (investment potential)?
+2. "What's your main commute destination?" (free text, e.g., "Sydney CBD", "Parramatta")
+
+3. "Any location factors to consider?" (multiSelect)
+   - Quiet street preferred
+   - Near schools
+   - Near shops/cafes
+   - Avoid main roads
+   - Suburb growth potential
+   - Rental yield potential
+
+### Deal-Breakers (Things to Avoid)
+"Are there things you want to AVOID?" (multiSelect)
+- Ground floor apartments
+- Busy roads
+- Near train tracks
+- High-rise buildings
+- Old/unrenovated properties
+- High strata fees
+- Heritage listings
+
+### Size & Budget Context
+1. "Do you have a minimum size requirement?"
+   - Options: No minimum, > 60 sqm, > 80 sqm, > 100 sqm, > 150 sqm
+
+2. "Any other preferences or context Claude should know?" (free text)
+   - Let them add anything not covered above
 
 ## Phase 6: Generate Files
 
@@ -97,7 +145,15 @@ gmail:
   app_password: "their-app-password"
 ```
 
-2. `preferences.md` - Use the template structure with their answers filled in for the preference tables.
+2. `preferences.md` - Generate a customized preferences file based on their answers:
+   - Must-Haves section with their deal-breakers
+   - Strong Preferences section
+   - Nice-to-Haves section
+   - Things to Avoid section
+   - Location Factors section
+   - Keep the Configuration yaml block and Scoring Guide sections
+
+Structure the preferences naturally based on what they said - don't force categories that don't apply to their search.
 
 ## Phase 7: Summary
 
@@ -109,5 +165,7 @@ Tell them setup is complete and show next steps:
 
 - Use AskUserQuestion for ALL preference questions - do not use Python input()
 - Batch questions sensibly (2-4 per AskUserQuestion call)
+- Use multiSelect: true for questions where multiple answers make sense
 - Write files using the Write tool
 - Only use Bash/Python for technical tasks (dependency install, connection test)
+- Be flexible - let the user's answers drive the preferences, don't assume property type
