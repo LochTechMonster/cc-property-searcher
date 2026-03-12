@@ -9,6 +9,19 @@ A tool that fetches property alerts from Gmail, scrapes listing details, and use
 - **Claude-Driven Analysis**: Uses Claude's vision to inspect images and provide judgment-based scoring
 - **Floorplan Detection**: Automatically identifies and embeds floorplans in reports
 
+## Prerequisites
+
+Before using this tool, you need:
+
+1. **Property alerts set up** on [realestate.com.au](https://www.realestate.com.au) and/or [domain.com.au](https://www.domain.com.au)
+   - Create saved searches with your criteria (suburbs, price range, bedrooms, etc.)
+   - Enable email alerts for new listings
+   - Alerts should be sent to the Gmail account you'll configure below
+
+2. **Gmail account** with alerts arriving (can be a dedicated account for property alerts)
+
+3. **Claude Code** installed for AI-powered analysis
+
 ## Quick Start
 
 ```bash
