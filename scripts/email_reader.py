@@ -97,11 +97,41 @@ def extract_property_id_from_url(url: str) -> Optional[str]:
     return None
 
 
-# URL resolution cache to avoid resolving the same tracking URL multiple times
+# Persistent URL resolution cache to avoid re-resolving tracking URLs
+# Stores: tracking_url -> resolved_property_url (or None if failed)
 _url_cache: dict[str, Optional[str]] = {}
+_url_cache_loaded = False
+_URL_CACHE_FILE = "url_cache.json"
 
 # Shared session for connection pooling
 _session: Optional[requests.Session] = None
+
+
+def _load_url_cache() -> None:
+    """Load URL cache from disk."""
+    global _url_cache, _url_cache_loaded
+    if _url_cache_loaded:
+        return
+
+    import json
+    from pathlib import Path
+
+    cache_path = Path(_URL_CACHE_FILE)
+    if cache_path.exists():
+        try:
+            with open(cache_path, "r", encoding="utf-8") as f:
+                _url_cache = json.load(f)
+        except (json.JSONDecodeError, IOError):
+            _url_cache = {}
+    _url_cache_loaded = True
+
+
+def _save_url_cache() -> None:
+    """Save URL cache to disk."""
+    import json
+
+    with open(_URL_CACHE_FILE, "w", encoding="utf-8") as f:
+        json.dump(_url_cache, f, indent=2)
 
 
 def _get_session() -> requests.Session:
@@ -126,6 +156,10 @@ def resolve_tracking_url(
     Returns:
         Final property URL if resolved, None otherwise
     """
+    # Load persistent cache on first use
+    if use_cache:
+        _load_url_cache()
+
     # Check cache first
     if use_cache and url in _url_cache:
         return _url_cache[url]
@@ -316,6 +350,7 @@ def parse_email_body(raw_email: bytes) -> tuple[str, str]:
 def fetch_property_emails(
     config: Optional[Config] = None,
     days: int = 7,
+    from_days: int = 0,
     max_emails: Optional[int] = None,
     seen: Optional[SeenProperties] = None,
     verbose: bool = False,
@@ -325,7 +360,8 @@ def fetch_property_emails(
 
     Args:
         config: Configuration object (optional, will load default)
-        days: Number of days to look back
+        days: Number of days to look back (end of range)
+        from_days: Start of range in days ago (0 = today, 7 = a week ago)
         max_emails: Maximum number of emails to process (optional, processes all if None)
         seen: SeenProperties handler to skip duplicates (optional)
         verbose: Print debug output during processing
@@ -333,6 +369,13 @@ def fetch_property_emails(
 
     Returns:
         List of resolved property URLs (new properties not in seen list)
+
+    Example:
+        # Last 7 days (default)
+        fetch_property_emails(days=7)
+
+        # Between 7 and 14 days ago
+        fetch_property_emails(days=14, from_days=7)
     """
     if config is None:
         config = Config()
@@ -351,13 +394,16 @@ def fetch_property_emails(
     if not email_address or not app_password:
         raise ValueError("Gmail email and app_password must be configured")
 
-    # Calculate cutoff date
+    # Calculate date range
+    # days=14, from_days=7 means: from 14 days ago to 7 days ago
     cutoff_date = datetime.now(timezone.utc) - timedelta(days=days)
+    end_date = datetime.now(timezone.utc) - timedelta(days=from_days) if from_days > 0 else None
 
     if verbose:
         print(f"[debug] Connecting to {imap_server}...")
         print(f"[debug] Labels: {labels}")
         print(f"[debug] Senders filter: {len(senders)} configured")
+        print(f"[debug] Date range: {cutoff_date.strftime('%Y-%m-%d')} to {end_date.strftime('%Y-%m-%d') if end_date else 'now'}")
 
     # Connect to Gmail
     with IMAPClient(imap_server, ssl=True) as client:
@@ -380,6 +426,8 @@ def fetch_property_emails(
 
             # Build search criteria
             search_criteria = ["SINCE", cutoff_date.strftime("%d-%b-%Y")]
+            if end_date:
+                search_criteria.extend(["BEFORE", end_date.strftime("%d-%b-%Y")])
 
             # Search for messages
             message_ids = client.search(search_criteria)
@@ -469,6 +517,10 @@ def fetch_property_emails(
 
     if verbose:
         print(f"[debug] Total URLs before dedup: {len(all_property_urls)}")
+
+    # Save URL cache after processing
+    if _url_cache_loaded:
+        _save_url_cache()
 
     if progress and not verbose:
         print(f"\r        Processed {emails_processed} emails, found {len(all_property_urls)} URLs" + " " * 20)
