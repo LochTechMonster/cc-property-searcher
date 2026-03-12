@@ -50,11 +50,13 @@ Compare what metadata claims vs what images show:
 - "Modern" but fixtures look dated?
 - Building exterior - does it match the marketed image?
 
-### Step 4: Score Using Judgment
+### Step 4: Score Using Two-Part System
 
-Provide a score out of 100 based on holistic assessment against preferences.
+Generate TWO separate scores:
 
-**Scoring guide:**
+#### Criteria Score (0-100)
+Objective assessment against the user's criteria from `criteria.yaml`:
+
 | Score | Meaning |
 |-------|---------|
 | 85-100 | Exceptional match - hits most preferences, minimal compromises |
@@ -63,19 +65,48 @@ Provide a score out of 100 based on holistic assessment against preferences.
 | 40-54 | Below average - significant issues |
 | < 40 | Poor match - doesn't align with preferences |
 
-**Key preferences to evaluate:**
+**Evaluate against `criteria.yaml`:**
+- `must_haves`: Missing any = major penalty (-15 to -25 points)
+- `strong_preferences`: Each present = +5-10 points
+- `nice_to_haves`: Each present = +2-5 points
+- `avoid`: Each present = -10 to -20 points
+- `bedrooms`/`bathrooms`: Must meet minimum
+- `min_size`: Below minimum = significant penalty
+- `location.transport_priority`: Score station proximity accordingly
 
-Read `criteria.yaml` to get the user's specific preferences. This file contains:
-- `property_type`: What type of property they want
-- `bedrooms` / `bathrooms`: Requirements
-- `must_haves`: Deal-breaker features (missing = major penalty)
-- `strong_preferences`: Important but not essential
-- `nice_to_haves`: Bonus points if present
-- `avoid`: Things that should penalize the score
-- `location`: Commute destination, transport requirements
-- `min_size`: Minimum internal area if specified
+#### Vibe Score (1-10)
+Subjective assessment of intangibles the checklist doesn't capture:
 
-Score based on how well the property matches THEIR criteria, not generic assumptions.
+| Factor | What to Consider |
+|--------|------------------|
+| "Would I live here?" | Gut feel - does it feel like a home you'd enjoy? |
+| Value for money | Priced well vs overpriced for what you get |
+| Presentation quality | Well-maintained vs tired, dated, needs work |
+| Layout efficiency | Smart use of space vs awkward dead zones |
+| Natural light / outlook | Bright and airy vs dark and boxed in |
+| Livability intangibles | Flow between rooms, storage, practical daily use |
+| Upside potential | Could minor work (paint, floors) unlock value? |
+
+A vibe score of 5 is neutral. 7+ is notably good, 3- is notably bad.
+
+#### Final Score Formula
+```
+Final Score = Criteria Score + (Vibe Score - 5)
+```
+Example: Criteria 75, Vibe 8 → Final = 75 + (8-5) = **78**
+
+#### Flags
+Tag the property with applicable flags:
+
+| Flag | When to Apply |
+|------|---------------|
+| `⚠️ RENO NEEDED` | Bathroom/kitchen looks dated, tired, or unmaintained |
+| `⚠️ RED FLAGS` | Misleading photos, hidden issues, suspicious listing |
+| `⚠️ NOISE RISK` | Near railway, main road, flight path |
+| `⚠️ LIMITED PHOTOS` | Not enough images to properly assess |
+| `✨ UNDERPRICED` | Appears to be good value vs comparables |
+| `✨ MOVE-IN READY` | Immaculate presentation, nothing to do |
+| `✨ UPSIDE POTENTIAL` | Minor improvements could add significant value |
 
 ### Step 5: Write Report
 
@@ -84,7 +115,9 @@ Create a detailed report in this format:
 ```markdown
 # Property Analysis: [Address]
 
-**Score: XX/100** — [One-line verdict]
+**Score: XX/100** | Criteria: XX | Vibe: X/10 | [Flags if any]
+
+> [One-line verdict]
 
 ---
 
@@ -98,6 +131,18 @@ Create a detailed report in this format:
 | Parking | X |
 | Internal Size | XX sqm |
 | Strata | $X,XXX/qtr |
+
+---
+
+## Scoring Breakdown
+
+**Criteria Score: XX/100**
+- [Brief explanation of how it scored against must-haves, preferences, avoid list]
+
+**Vibe Score: X/10**
+- [Brief explanation - gut feel, value, presentation, layout, light]
+
+**Flags:** [List any ⚠️ or ✨ flags, or "None"]
 
 ---
 
@@ -123,7 +168,7 @@ Create a detailed report in this format:
 
 ## Location Context
 
-[Station proximity, suburb character, growth potential, commute to CBD]
+[Station proximity, suburb character, commute to user's destination from criteria.yaml]
 
 ## Price Assessment
 
@@ -137,7 +182,11 @@ Create a detailed report in this format:
 ### Step 6: Save Output
 
 1. Write the report to `{property_path}/report.md`
-2. Update `{property_path}/metadata.json` - add or update the `score` field with your numeric score
+2. Update `{property_path}/metadata.json` - add or update these fields:
+   - `score`: Final score (criteria + vibe adjustment)
+   - `criteria_score`: The criteria score (0-100)
+   - `vibe_score`: The vibe score (1-10)
+   - `flags`: Array of flag strings (e.g., `["⚠️ RENO NEEDED", "✨ UPSIDE POTENTIAL"]`)
 
 ### Important Notes
 
