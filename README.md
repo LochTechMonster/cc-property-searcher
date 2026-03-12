@@ -40,6 +40,15 @@ The setup wizard will:
 /property:process-preloaded
 ```
 
+**Preload options:**
+```bash
+./preload.sh                    # Last 7 days (default)
+./preload.sh --days 14          # Last 14 days
+./preload.sh -d 14 -f 7         # Between 7-14 days ago
+./preload.sh --since-last       # Since last successful fetch
+./preload.sh --verbose          # Show detailed output
+```
+
 **Why preload?** Processing a week of property alerts can take 1+ hours and consume significant Claude tokens. The preload script handles the token-free work (email fetching, domain.com.au scraping) outside of Claude, so you only pay for what requires AI:
 - **Python** (free, fast): Email fetching, domain.com.au scraping, URL resolution
 - **Claude** (tokens): Realestate.com.au scraping (Playwright for bot bypass), vision analysis
