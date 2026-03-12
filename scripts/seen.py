@@ -97,6 +97,27 @@ class SeenProperties:
         """
         return self._data["stats"].copy()
 
+    def get_last_fetch_time(self) -> Optional[datetime]:
+        """Get the timestamp of the last email fetch.
+
+        Returns:
+            datetime of last fetch, or None if never fetched
+        """
+        last_fetch = self._data["stats"].get("last_email_fetch")
+        if last_fetch:
+            return datetime.fromisoformat(last_fetch.replace("Z", "+00:00"))
+        return None
+
+    def set_last_fetch_time(self, dt: Optional[datetime] = None) -> None:
+        """Set the timestamp of the last email fetch.
+
+        Args:
+            dt: datetime to set (default: now UTC)
+        """
+        if dt is None:
+            dt = datetime.utcnow()
+        self._data["stats"]["last_email_fetch"] = dt.isoformat() + "Z"
+
     def clear(self) -> None:
         """Clear all seen properties (use with caution)."""
         self._data = {"properties": {}, "stats": {"total_processed": 0, "last_run": None}}
