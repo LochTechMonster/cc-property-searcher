@@ -44,7 +44,19 @@ Thumbs.db
 # Specs (development only)
 specs/
 
-# Secrets (if not using preferences.md)
+# Secrets and credentials
 .env
 *.pem
+credentials.yaml
 .playwright-mcp/
+
+# Data files (generated during operation)
+seen.json
+url_cache.json
+pending_realestate.json
+remaining_urls.json
+summary.md
+
+# Logs
+log/
+*.log

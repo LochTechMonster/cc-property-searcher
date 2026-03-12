@@ -1,7 +1,7 @@
 """Configuration loader for property email analyzer.
 
 Loads and parses preferences.md YAML config with gmail, scraping, analysis,
-and preferences sections.
+and preferences sections. Credentials are loaded separately from credentials.yaml.
 """
 
 import re
@@ -9,6 +9,30 @@ from pathlib import Path
 from typing import Any, Optional
 
 import yaml
+
+
+def load_credentials(filepath: str = "credentials.yaml") -> dict:
+    """Load credentials from credentials.yaml.
+
+    Args:
+        filepath: Path to credentials.yaml file
+
+    Returns:
+        Dictionary with credentials (gmail.email, gmail.app_password)
+
+    Raises:
+        FileNotFoundError: If credentials.yaml doesn't exist
+    """
+    path = Path(filepath)
+    if not path.exists():
+        raise FileNotFoundError(
+            f"Credentials file not found: {filepath}\n"
+            "Copy credentials.yaml.example to credentials.yaml and fill in your details."
+        )
+
+    content = path.read_text(encoding="utf-8")
+    creds = yaml.safe_load(content)
+    return creds if creds else {}
 
 
 def load_config(filepath: str = "preferences.md") -> dict:
@@ -49,11 +73,12 @@ def load_config(filepath: str = "preferences.md") -> dict:
     return config
 
 
-def get_gmail_config(config: Optional[dict] = None) -> dict:
+def get_gmail_config(config: Optional[dict] = None, credentials: Optional[dict] = None) -> dict:
     """Get Gmail configuration section.
 
     Args:
         config: Pre-loaded config dict, or None to load from default path
+        credentials: Pre-loaded credentials dict, or None to load from default path
 
     Returns:
         Gmail configuration dict with keys:
@@ -68,14 +93,18 @@ def get_gmail_config(config: Optional[dict] = None) -> dict:
     if config is None:
         config = load_config()
 
+    if credentials is None:
+        credentials = load_credentials()
+
     gmail = config.get("gmail", {})
+    gmail_creds = credentials.get("gmail", {})
 
     return {
         "enabled": gmail.get("enabled", True),
         "method": gmail.get("method", "imap"),
         "imap_server": gmail.get("imap_server", "imap.gmail.com"),
-        "email": gmail.get("email", ""),
-        "app_password": gmail.get("app_password", ""),
+        "email": gmail_creds.get("email", gmail.get("email", "")),
+        "app_password": gmail_creds.get("app_password", gmail.get("app_password", "")),
         "labels": gmail.get("labels", ["property-alerts"]),
         "senders": gmail.get("senders", []),
     }
@@ -144,14 +173,17 @@ def get_preferences(config: Optional[dict] = None) -> dict[str, Any]:
 class Config:
     """Main configuration class with lazy loading."""
 
-    def __init__(self, filepath: str = "preferences.md"):
+    def __init__(self, filepath: str = "preferences.md", credentials_path: str = "credentials.yaml"):
         """Initialize configuration.
 
         Args:
             filepath: Path to preferences.md file
+            credentials_path: Path to credentials.yaml file
         """
         self.filepath = filepath
+        self.credentials_path = credentials_path
         self._config: Optional[dict] = None
+        self._credentials: Optional[dict] = None
 
     @property
     def config(self) -> dict:
@@ -161,9 +193,16 @@ class Config:
         return self._config
 
     @property
+    def credentials(self) -> dict:
+        """Lazy-load and cache the credentials."""
+        if self._credentials is None:
+            self._credentials = load_credentials(self.credentials_path)
+        return self._credentials
+
+    @property
     def gmail(self) -> dict:
         """Get Gmail configuration."""
-        return get_gmail_config(self.config)
+        return get_gmail_config(self.config, self.credentials)
 
     @property
     def scraping(self) -> dict:
@@ -183,3 +222,4 @@ class Config:
     def reload(self) -> None:
         """Force reload of configuration from disk."""
         self._config = None
+        self._credentials = None

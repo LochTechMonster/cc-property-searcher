@@ -14,7 +14,7 @@ These are subjective guidelines - Claude will interpret them and adjust based on
 |---------|-------|
 | **Air Conditioning** | Essential. If missing, check if it can be installed (strata rules, cost) |
 | **Second Bathroom** | Highly desirable - convenience factor |
-| **Proximity to Station** | Ideally < 5 min walk |
+| **Proximity to Station** | < 8 min walk acceptable, < 5 min ideal |
 
 ### Strong Preferences
 
@@ -30,6 +30,7 @@ These are subjective guidelines - Claude will interpret them and adjust based on
 | Feature | Notes |
 |---------|-------|
 | Third Bedroom | Bonus - flexibility for guests, office, or future needs |
+| Townhouse | Acceptable for more space, but unlikely under $1M |
 | Butler's Pantry | Adds kitchen functionality and storage |
 | North Aspect | Natural light preference |
 | Low Strata | Prefer < $1,400/quarter, but consider what's included |
@@ -81,7 +82,10 @@ analysis:
 
 ## Scoring Guide
 
-When Claude analyzes a property, scores mean:
+When Claude analyzes a property, it produces TWO scores:
+
+### Criteria Score (0-100)
+Objective assessment against the preferences checklist above.
 
 | Score | Meaning |
 |-------|---------|
@@ -90,3 +94,38 @@ When Claude analyzes a property, scores mean:
 | **55-69** | Okay - liveable but notable compromises |
 | **40-54** | Below average - significant issues |
 | **< 40** | Poor match - doesn't align with preferences |
+
+### Vibe Score (1-10)
+Subjective assessment of intangibles that the checklist doesn't capture:
+
+| Factor | What to Consider |
+|--------|------------------|
+| **"Would I live here?"** | Gut feel - does it feel like a home you'd enjoy? |
+| **Value for money** | Priced well vs overpriced for what you get |
+| **Presentation quality** | Well-maintained vs tired, dated, needs work |
+| **Layout efficiency** | Smart use of space vs awkward dead zones |
+| **Natural light / outlook** | Bright and airy vs dark and boxed in |
+| **Livability intangibles** | Flow between rooms, storage, practical daily use |
+| **Upside potential** | Could minor work (paint, floors) unlock value? |
+
+### Flags
+Tag properties with warning or bonus flags:
+
+| Flag | Meaning |
+|------|---------|
+| `⚠️ RENO NEEDED` | Bathroom/kitchen looks dated, tired, or unmaintained |
+| `⚠️ RED FLAGS` | Misleading photos, hidden issues, suspicious listing |
+| `⚠️ NOISE RISK` | Near railway, main road, flight path |
+| `⚠️ LIMITED PHOTOS` | Not enough images to properly assess |
+| `✨ UNDERPRICED` | Appears to be good value vs comparables |
+| `✨ MOVE-IN READY` | Immaculate presentation, nothing to do |
+| `✨ UPSIDE POTENTIAL` | Minor improvements could add significant value |
+
+### Final Score Formula
+```
+Final Score = Criteria Score + (Vibe Score - 5)
+```
+A vibe score of 5 is neutral. Higher adds points, lower subtracts.
+
+Example: Criteria 75, Vibe 8 → Final = 75 + (8-5) = **78**
+
